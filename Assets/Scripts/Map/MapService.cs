@@ -71,7 +71,7 @@ public class MapService : MonoBehaviour
 
     public MapDefinition Definition => definition;
     public MapView View => view;
-    public bool HasUsableMap => view != null && view.IsBuilt && definition != null && definition.HasCalibration;
+    public bool HasUsableMap => view != null && view.IsBuilt && definition != null && view.HasUsableCalibration;
 
     private void Awake()
     {
@@ -104,7 +104,7 @@ public class MapService : MonoBehaviour
         // asset's Icons Radius Multiplier, so the world metres that actually land inside it are
         // CropRadiusMetresForMarkers. Using the raw metre radius here would hide markers that are
         // comfortably on screen (multiplier below 1) or measure in ones that are off it (above 1).
-        float cropRadius = definition.CropRadiusMetresForMarkers * cullBeyondExtraCropMultiplier;
+        float cropRadius = (view.IsAuthored ? view.AuthoredCropRadiusMetres : definition.CropRadiusMetresForMarkers) * cullBeyondExtraCropMultiplier;
         float cropRadiusSqr = cropRadius * cropRadius;
 
         for (int i = entries.Count - 1; i >= 0; i--)
@@ -171,7 +171,7 @@ public class MapService : MonoBehaviour
                 {
                     // Same marker-space radius as the visibility test above, so a goal parked on the
                     // edge lands on the drawn circle and not outside it.
-                    drawn = definition.ClampToCrop(world, playerPosition, definition.CropRadiusMetresForMarkers);
+                    drawn = definition.ClampToCrop(world, playerPosition, view.IsAuthored ? view.AuthoredCropRadiusMetres : definition.CropRadiusMetresForMarkers);
                     visible = true;
                 }
                 else
@@ -186,7 +186,13 @@ public class MapService : MonoBehaviour
                 continue;
             }
 
-            Vector2 mapPoint = definition.WorldToMapPoint(drawn);
+            Vector2 mapPoint;
+            if (!view.TryProjectToContentPx(drawn, out mapPoint))
+            {
+                Hide(entry);
+                continue;
+            }
+
             entry.rect.anchoredPosition = mapPoint;
 
             if (entry.marker.Tier == MapMarkerTier.Player)
@@ -210,12 +216,14 @@ public class MapService : MonoBehaviour
                 // the line below. A comes from the asset, so a redrawn icon is an Inspector edit.
                 float yawRadians = entry.marker.GetYawDegrees() * Mathf.Deg2Rad;
                 Vector3 ahead = drawn + new Vector3(Mathf.Sin(yawRadians), 0f, Mathf.Cos(yawRadians));
-                Vector2 facing = definition.WorldToMapPoint(ahead) - mapPoint;
+                Vector2 aheadPoint;
+                view.TryProjectToContentPx(ahead, out aheadPoint);
+                Vector2 facing = aheadPoint - mapPoint;
 
                 if (facing.sqrMagnitude > 0.000001f)
                 {
                     float alpha = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
-                    entry.rect.localRotation = Quaternion.Euler(0f, 0f, alpha - 90f + definition.MarkerArtFacingDegrees);
+                    entry.rect.localRotation = Quaternion.Euler(0f, 0f, alpha - 90f + view.MarkerArtFacingDegrees);
                 }
             }
             else
@@ -355,9 +363,30 @@ public class MapService : MonoBehaviour
 
         if (view != null)
         {
-            view.Build(definition, binder.IconCatalog);
+            // T-069 step 3 (D-21 Q3 option b): when the binder carries an authored per-area prefab,
+            // instantiate it and bind the view onto it; otherwise - or when the bind refuses -
+            // keep the legacy runtime-built map so a half-authored area still draws.
+            GameObject authoredGO = binder != null ? binder.InstantiateWorldMap() : null;
+            bool builtAuthored = authoredGO != null && view.BuildAuthored(authoredGO, definition, binder.IconCatalog);
+
+            if (builtAuthored)
+            {
+                // Decision D: the eyes stay on the HUD; nothing to re-point.
+            }
+            else
+            {
+                if (authoredGO != null) Destroy(authoredGO);
+                view.Build(definition, binder.IconCatalog);
+            }
+
             for (int i = 0; i < entries.Count; i++)
                 AttachRect(entries[i]);
+        }
+        else if (binder != null && binder.HasAuthoredWorldMap)
+        {
+            // No view to bind onto: do not leave an orphan canvas in the scene.
+            GameObject orphan = binder.InstantiateWorldMap();
+            if (orphan != null) Destroy(orphan);
         }
 
         if (!definition.HasCalibration)
