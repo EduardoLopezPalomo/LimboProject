@@ -225,6 +225,19 @@ public class MapService : MonoBehaviour
                     float alpha = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
                     entry.rect.localRotation = Quaternion.Euler(0f, 0f, alpha - 90f + view.MarkerArtFacingDegrees);
                 }
+
+                // The player pin draws ON TOP, always. Sibling order is the whole mechanism in
+                // uGUI - later siblings render over earlier ones - and three things quietly move
+                // this rect behind other pins without anyone deciding to: a pooled rect handed
+                // back out by AcquireMarker is re-parented to the END of the layer, a marker
+                // registered later (an enemy spawn, a quest POI switching on) lands after it,
+                // and a goal promotion (OnMarkerGoalChanged) deliberately lands after it. That
+                // is the bug reported 12/06/2026 on the authored canvas: the player icon
+                // intermittently under other icons. One comparison per frame and a write only
+                // when something actually moved it (the T-046 write-only-on-change pattern), so
+                // this also self-heals whatever reorders the layer next.
+                if (entry.rect.GetSiblingIndex() != entry.rect.parent.childCount - 1)
+                    entry.rect.SetAsLastSibling();
             }
             else
             {
