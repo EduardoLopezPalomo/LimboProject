@@ -229,6 +229,7 @@ public class MapView : MonoBehaviour
         placementApplied = false;
         ApplyWholeMapPlacement();
         ApplyFraming(Vector3.zero);
+        EnsureMouseDriver();
     }
 
     private Vector2 lastPlacedOffset;
@@ -330,6 +331,8 @@ public class MapView : MonoBehaviour
             Debug.LogError(name + ": the authored canvas '" + authoredGO.name + "' has no 'Eye' node, so the T-074 reveal cannot scale the eye while the crop widens - the reveal will still widen the crop. Author an 'Eye' RectTransform at the iris centre holding PupilMask and 'parpado grande' (T-074 step 2).", this);
 
         EnsurePupilMask();
+        EnsureMouseDriver();
+        EnsureEyeOverlaysDoNotEatRays();
 
         Debug.Log(name + " bound the authored canvas '" + authoredGO.name + "' for scene '" + gameObject.scene.name + "': scale " + solvedFit.Scale.ToString("E3", System.Globalization.CultureInfo.InvariantCulture) +
                   " normalised units per metre, rotation " + solvedFit.RotationDegrees.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg, separation " +
@@ -754,7 +757,13 @@ public class MapView : MonoBehaviour
     public void AddPan(Vector2 deltaViewportUnits)
     {
         if (!IsBuilt || framing != Framing.BigMap) return;
-        bigMapPan += deltaViewportUnits;
+        // T-075: the mouse driver is AddPan's first caller (T-053 measured zero since 11/15), so the
+        // clamp it never needed before lands here: the proposed pan is kept only so far as the content
+        // keeps covering the window - a drag cannot push the drawing into the void. The open chain and
+        // SetFraming keep their proven maths untouched; T-053 item 4's "pan pinned until the content
+        // overflows" blind spot still stands and is simply the clamp doing its job (a level whose crop
+        // equals its drawing pans ~0).
+        bigMapPan = ClampPan(bigMapPan + deltaViewportUnits, framingScale);
         ApplyFraming(Vector3.zero);
     }
 
@@ -763,6 +772,91 @@ public class MapView : MonoBehaviour
         if (!IsBuilt || framing != Framing.BigMap) return;
         bigMapZoom = Mathf.Clamp(bigMapZoom * multiplier, definition.BigMapMinZoom, definition.BigMapMaxZoom);
         ApplyFraming(Vector3.zero);
+    }
+
+    /// <summary>
+    /// T-075/T-053 item 3: zoom while HOLDING STILL the content point under the given anchor, in
+    /// viewport units relative to the window centre. AddZoom scales about the point frozen at open,
+    /// which for a mouse reads as "zooms toward the middle of the opening crop" - the broken feel
+    /// T-053 warned about. Derived from the frozen-centre equation ApplyFraming writes,
+    /// pos(p) = (p - C)*s + pan: keeping the anchor's content point under v while s scales by k
+    /// gives pan' = k*pan + (1-k)*v, applied BEFORE the clamp, exactly as AddPan's is.
+    /// </summary>
+    public void AddZoomAt(Vector2 anchorViewportUnits, float multiplier)
+    {
+        if (!IsBuilt || framing != Framing.BigMap || definition == null) return;
+
+        float targetZoom = Mathf.Clamp(bigMapZoom * multiplier, definition.BigMapMinZoom, definition.BigMapMaxZoom);
+        float k = targetZoom / Mathf.Max(0.0001f, bigMapZoom);
+        if (Mathf.Approximately(k, 1f)) return; // already at a limit: nothing moves, no marker pass fires
+
+        bigMapZoom = targetZoom;
+        // The new framing scale is the old one times k: framingScale == cropScale * bigMapZoom holds
+        // between ApplyFraming calls because the zoom only ever changes inside these two methods.
+        bigMapPan = ClampPan(bigMapPan * k + anchorViewportUnits * (1f - k), framingScale * k);
+        ApplyFraming(Vector3.zero);
+    }
+
+    /// <summary>
+    /// Keeps a proposed pan so the drawn content still covers the window (ClampOffset's rule, which
+    /// centres when the content is smaller than the window). Only the driver-facing paths call this;
+    /// the open chain keeps its maths untouched. Without the frozen centre there is nothing to clamp
+    /// against yet, so the proposal passes through unchanged.
+    /// </summary>
+    private Vector2 ClampPan(Vector2 proposedPan, float newFramingScale)
+    {
+        if (!bigMapZoomCenterFrozen || ActiveViewport == null || definition == null) return proposedPan;
+
+        Vector2 content = authored ? contentRoot.rect.size : definition.PlacedContentSize;
+        Vector2 window = ActiveViewport.rect.size;
+        Vector2 offset = ClampOffset(proposedPan - bigMapZoomCenter * newFramingScale, content * newFramingScale, window);
+        return offset + bigMapZoomCenter * newFramingScale;
+    }
+
+    /// <summary>
+    /// T-075: puts the big map's mouse driver on the drawing's own Image. That graphic is already the
+    /// big map's raycast target (ApplyFraming writes baseImage.raycastTarget per framing), so the
+    /// driver hears pointer events exactly while the map is up, and nothing is spawned, authored or
+    /// re-ordered. Idempotent: Build can follow a failed BuildAuthored on the same content.
+    /// </summary>
+    private void EnsureMouseDriver()
+    {
+        if (baseImage == null) return;
+        if (baseImage.GetComponent<BigMapMouseInput>() == null)
+            baseImage.gameObject.AddComponent<BigMapMouseInput>();
+    }
+
+    /// <summary>
+    /// T-075 (second pass, user report "the map doesn't work"): the eye's visual overlays must never
+    /// eat the map's pointer events. Measured in Forest play mode 12/09: the ray at the iris centre
+    /// hit [parpado grande depth=54] [Art depth=2] [fondo depth=0], and uGUI dispatches to the
+    /// FRONTMOST hit only - so the eyelid's rect (raycastTarget=1 from the authored default, and a
+    /// rect test counts transparent pixels) swallowed every drag and every wheel notch before it
+    /// could reach the Art image that carries BigMapMouseInput. Both overlays are pure decoration -
+    /// nothing on them is ever clicked - so the bind turns them off here, beside the driver that
+    /// needs them gone. The canvas is disabled outside the big map, so there is nothing to restore;
+    /// the next open re-runs this. The legacy runtime-built path has no authored overlays and needs
+    /// nothing. If an eyelid ever gets a button ON it, this is the line to revisit - say so loudly
+    /// in that task rather than deleting it silently.
+    /// </summary>
+    private void EnsureEyeOverlaysDoNotEatRays()
+    {
+        if (authoredEyeGroup == null) return;
+        DisableRaysUnder(authoredEyeGroup, "fondo");
+        DisableRaysUnder(authoredEyeGroup, "parpado grande");
+    }
+
+    /// <summary>Turns every Graphic's raycastTarget off under one named direct child. Silent when the
+    /// child is absent - the eye-order contract (MapToggle.ValidateAuthoredEyeOrder) already names a
+    /// missing overlay loudly, and this method must not duplicate that warning.</summary>
+    private static void DisableRaysUnder(Transform parent, string childName)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            if (parent.GetChild(i).name != childName) continue;
+            foreach (UnityEngine.UI.Graphic g in parent.GetChild(i).GetComponents<UnityEngine.UI.Graphic>())
+                g.raycastTarget = false;
+        }
     }
 
     public void ResetBigMapView()

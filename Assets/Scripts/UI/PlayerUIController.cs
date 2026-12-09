@@ -67,6 +67,30 @@ public class PlayerUIController : MonoBehaviour
                 WarnMissing("the MenuNavigation script on \"" + OptionsMenu.name + "\"",
                     "the back button inside the options menu does nothing");
         }
+
+        // T-075: hand the four menu panels to the cursor authority so opening ANY of them releases
+        // the hardware mouse. The authority polls activeInHierarchy, so GoBack, the options-over-pause
+        // swap, the death path and the guarded restores above need no cursor code of their own -
+        // panel state IS the signal, and no path can forget to release.
+        UiCursorController cursor = GetComponent<UiCursorController>();
+        if (cursor != null)
+        {
+            RegisterPanelWithCursor(cursor, UiCursorController.CursorOwner.PauseMenu, PauseMenu);
+            RegisterPanelWithCursor(cursor, UiCursorController.CursorOwner.AbilityMenu, AblityMenu);
+            RegisterPanelWithCursor(cursor, UiCursorController.CursorOwner.OptionsMenu, OptionsMenu);
+            RegisterPanelWithCursor(cursor, UiCursorController.CursorOwner.DeathMenu, DeathMenu);
+        }
+        else
+            WarnMissing("the UiCursorController component on this GameObject",
+                "menus cannot release the mouse cursor, so every panel stays keyboard/gamepad-only (T-075)");
+    }
+
+    /// <summary>T-075: registration is per non-null slot - a scene that ships without one of the four
+    /// (the audit above names it) simply does not register that screen, and the authority's gameplay
+    /// state stays in charge for it.</summary>
+    private static void RegisterPanelWithCursor(UiCursorController cursor, string holder, GameObject panel)
+    {
+        if (panel != null) cursor.RegisterPanel(holder, panel);
     }
 
     public void PressStartButton()

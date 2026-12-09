@@ -335,6 +335,14 @@ public class MapService : MonoBehaviour
         if (view != null) view.AddZoom(multiplier);
     }
 
+    /// <summary>T-075: zoom the big map while holding still the content point under the cursor -
+    /// the mouse path's anchored zoom (T-053 item 3). Same facade rule as the two above: the view's
+    /// maths stays behind this seam.</summary>
+    public void ZoomBigMapAt(Vector2 anchorViewportUnits, float multiplier)
+    {
+        if (view != null) view.AddZoomAt(anchorViewportUnits, multiplier);
+    }
+
     private void OnEnable()
     {
         if (view != null)

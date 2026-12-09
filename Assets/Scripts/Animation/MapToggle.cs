@@ -92,6 +92,21 @@ public class MapToggle : MonoBehaviour
     // T-058 M4: resolved on demand to NAME the screen that already owns the clock, never per frame.
     private PlayerUIController screenOwnerProbe;
 
+    // T-075 / D-12 Q2=B: the cursor authority, resolved once in Awake. bigRoot is its registered
+    // panel, so the open chain, the close chain and the watchdog's ApplyState all release the mouse
+    // with no cursor code here at all - panel state IS the signal.
+    private UiCursorController uiCursor;
+
+    // T-075 fix 2: while the big map is open the Player map stays current (OpenMap/M lives there and
+    // must keep working), and the UI map - whose actions the EventSystem's InputSystemUIInputModule
+    // reads - had been disabled along with it, leaving the pointer module completely deaf: no hover
+    // position, no drag, no wheel. SetUiMapForPointer enables the UI map's actions directly for the
+    // duration (never via SwitchCurrentActionMap) and only ever disables what it enabled itself.
+    private UnityEngine.InputSystem.PlayerInput playerInputProbe;
+    private bool playerInputLookupAttempted;
+    private bool uiMapEnabledByMe;
+    private bool warnedNoPlayerInput;
+
     public bool IsBigMapOpen => state == State.Big;
     public bool IsBusy => state == State.Busy;
 
@@ -103,6 +118,18 @@ public class MapToggle : MonoBehaviour
             playerInputs.OnOpenMapEvent.AddListener(ToggleMap);
         else
             Debug.LogError($"{name} has no StarterAssetsInputs assigned, so nothing can open the map. Point it at the Player's input component.", this);
+
+        // T-075 / D-12 Q2=B (answered 11/17/2026): unlock the cursor while the map is open, relock on
+        // close, focus-event safe. The authority polls bigRoot.activeInHierarchy, so ALL THREE ends of
+        // the chain - the animation path, CloseBigMap and the watchdog's ApplyState - hand the mouse
+        // back without this class writing a line of cursor code, and the D-12 focus trap is the
+        // authority's forced re-assert, not a listener here.
+        if (bigRoot != null)
+        {
+            uiCursor = FindFirstObjectByType<UiCursorController>();
+            if (uiCursor != null) uiCursor.RegisterPanel(UiCursorController.CursorOwner.BigMap, bigRoot);
+            else Debug.LogWarning($"{name} found no UiCursorController in the scene, so the hardware cursor stays locked while the big map is open and its buttons cannot be clicked with the mouse (T-075). The map itself is unaffected.", this);
+        }
     }
 
     private void Start()
@@ -299,6 +326,7 @@ public class MapToggle : MonoBehaviour
         BeginTransition(State.Mini);
         TimeEffectsManager.PauseGame();
         SetCameraLocked(true);
+        SetUiMapForPointer(true);
 
         // Beat 1 (2026-12-09 user direction): the HUD minimap closes VISIBLE. The HUD stays up and
         // the authored canvas stays off until the mini eye has closed - hiding the HUD first used
@@ -323,6 +351,7 @@ public class MapToggle : MonoBehaviour
     private void CloseBigMap()
     {
         BeginTransition(State.Big);
+        SetUiMapForPointer(false);
 
         if (mapService != null)
             mapService.ShowMinimap();
@@ -469,6 +498,7 @@ public class MapToggle : MonoBehaviour
         SetHudHidden(big);
 
         SetCameraLocked(big);
+        SetUiMapForPointer(big);
 
         if (big) TimeEffectsManager.PauseGame();
         else TimeEffectsManager.ResumeGame();
@@ -499,6 +529,44 @@ public class MapToggle : MonoBehaviour
     {
         SetLookLocked(locked);
         SetBrainLocked(locked);
+    }
+
+    /// <summary>
+    /// T-075 fix 2: enables (or disables) the UI action map's actions while the big map owns the
+    /// screen, WITHOUT switching PlayerInput's current map - OpenMap lives on the Player map and M
+    /// must still close the map. The owned-flag keeps the restore honest: only a map this method
+    /// enabled is ever disabled by it, so a menu's own action-map switch can never be fought over
+    /// (the restore-what-you-found discipline this class already applies to brain and look).
+    /// </summary>
+    private void SetUiMapForPointer(bool enabled)
+    {
+        if (playerInputProbe == null && !playerInputLookupAttempted)
+        {
+            playerInputLookupAttempted = true;
+            playerInputProbe = FindFirstObjectByType<UnityEngine.InputSystem.PlayerInput>();
+
+            if (playerInputProbe == null && !warnedNoPlayerInput)
+            {
+                warnedNoPlayerInput = true;
+                Debug.LogWarning($"{name} found no PlayerInput in the scene, so the UI action map cannot be enabled while the big map is open and the pointer module stays deaf: drag-pan and wheel-zoom will not work (T-075). The map itself still opens, closes and draws.", this);
+            }
+        }
+
+        if (playerInputProbe == null || playerInputProbe.actions == null) return;
+
+        UnityEngine.InputSystem.InputActionMap ui = playerInputProbe.actions.FindActionMap("UI");
+        if (ui == null) return;
+
+        if (enabled && !ui.enabled)
+        {
+            ui.Enable();
+            uiMapEnabledByMe = true;
+        }
+        else if (!enabled && uiMapEnabledByMe)
+        {
+            ui.Disable();
+            uiMapEnabledByMe = false;
+        }
     }
 
     /// <summary>Switch the Cinemachine brain off, restoring exactly the state that was found. While it

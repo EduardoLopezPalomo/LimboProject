@@ -39,6 +39,34 @@ namespace StarterAssets
 		
 		private LockOn lockOnSystem;
 
+		// T-075: the big map owns the screen while it is up, and the Player map stays active underneath
+		// it (OpenMap lives on that map - M must still close the map), so once the mouse can reach the
+		// drawing (drag-pan, wheel-zoom) the mouse-reachable combat actions would fire behind the paused
+		// world: leftButton = LightAttack, rightButton = Parry, middleButton = LockOn, scroll = SwitchTarget.
+		// A Parry stance started behind the map could even leak its window open on close. The gate sits in
+		// the one seam every action already passes through - OnLightAttack's PossibleInteraction gate is the
+		// precedent. Resolved once, warned once: the MapToggle lookup pattern.
+		private MapService mapService;
+		private bool mapLookupDone;
+		private bool warnedNoMapService;
+
+		/// <summary>True while the big map owns the screen. Public so a play-mode probe can assert the
+		/// gate's condition without synthesising input events.</summary>
+		public bool BigMapOwnsScreen()
+		{
+			if (!mapLookupDone)
+			{
+				mapLookupDone = true;
+				mapService = FindFirstObjectByType<MapService>();
+				if (mapService == null && !warnedNoMapService)
+				{
+					warnedNoMapService = true;
+					Debug.LogWarning($"{name} found no MapService in the scene, so combat actions cannot be gated while the big map is open and a mouse click on the drawing would fire them behind the paused world (T-075).", this);
+				}
+			}
+			return mapService != null && mapService.IsBigMapOpen;
+		}
+
 		private void Awake()
 		{
 			lockOnSystem = GetComponent<LockOn>();
@@ -76,11 +104,13 @@ namespace StarterAssets
 		
 		public void OnLockOn(InputValue value)
 		{
+			if (BigMapOwnsScreen()) return; // T-075: middleButton reaches the map now
 			if (value.isPressed) lockOnSystem.ToggleLockOn();
 		}
 
 		public void OnSwitchTarget(InputValue value)
 		{
+			if (BigMapOwnsScreen()) return; // T-075: the wheel is the map's zoom now; it must not also cycle lock-on
 			float v = value.Get<float>();
 			if (Mathf.Abs(v) > 0.5f)
 				lockOnSystem.SwitchTarget(v);
@@ -90,6 +120,7 @@ namespace StarterAssets
 		{
 			if (!value.isPressed) return;
 			if (NpcPlayerDetection.PossibleInteraction) return;
+			if (BigMapOwnsScreen()) return; // T-075: leftButton reaches the map drawing now - no attacks behind the paused world
 			
 			OnLightAttackEvent?.Invoke();
 		}
@@ -101,6 +132,8 @@ namespace StarterAssets
 		
 		public void OnParry(InputValue value)
 		{
+			// T-075: gated on both halves - a stance started behind the map must not leak its window open on close.
+			if (BigMapOwnsScreen()) return;
 			if (value.isPressed)
 				OnParryPressedEvent?.Invoke();
 			else
@@ -160,9 +193,23 @@ namespace StarterAssets
 			sprint = newSprintState;
 		}
 
+		private UiCursorController cursorAuthority;
+		private bool authorityLookupDone;
+
 		private void OnApplicationFocus(bool hasFocus)
 		{
-			SetCursorState(cursorLocked);
+			// T-075: the UiCursorController on the Player owns the cursor (D-12 Q2=B). Route the focus
+			// re-assert to it instead of writing the lock here: an open menu must win over the re-lock,
+			// and two writers on one property is the fight that rule exists to prevent. Lookup once per
+			// session; the legacy line stays for any scene without an authority (menu-only scenes).
+			if (!authorityLookupDone)
+			{
+				authorityLookupDone = true;
+				cursorAuthority = FindFirstObjectByType<UiCursorController>();
+			}
+
+			if (cursorAuthority != null) cursorAuthority.ReassertCursor();
+			else SetCursorState(cursorLocked);
 		}
 
 		private void SetCursorState(bool newState)
