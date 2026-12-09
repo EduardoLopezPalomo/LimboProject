@@ -42,6 +42,9 @@ public class WorldMapAreaConfig : MonoBehaviour
     [SerializeField, Min(1f), Tooltip("World metres across the square HUD window. Smaller = more zoomed in. The most-asked-about feel knob.")]
     private float minimapCropMetres = 110f;
 
+    [SerializeField, Min(1f), Tooltip("T-074 step 2: the MEDIUM crop the eye-grow reveal settles on, in world metres across. The big map opens on MinimapCropMetres and the reveal zooms out to this; the player's free zoom (T-053) multiplies on top of the settled crop. Keep at or above MinimapCropMetres.")]
+    private float bigMapMediumCropMetres = 260f;
+
     [SerializeField, Min(0.05f), Tooltip("Floor of the big-map zoom range AND the value it opens at, as a multiple of the fit-to-screen scale.")]
     private float bigMapMinZoom = 1f;
 
@@ -56,6 +59,7 @@ public class WorldMapAreaConfig : MonoBehaviour
     public float PlayerMarkerSize => playerMarkerSize;
     public float GoalMarkerMultiplier => goalMarkerMultiplier;
     public float MinimapCropMetres => minimapCropMetres;
+    public float BigMapMediumCropMetres => bigMapMediumCropMetres;
     public float BigMapMinZoom => bigMapMinZoom;
     public float BigMapMaxZoom => bigMapMaxZoom;
     public float MarkerArtFacingDegrees => markerArtFacingDegrees;

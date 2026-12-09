@@ -41,6 +41,13 @@ public class MapView : MonoBehaviour
     [SerializeField, Tooltip("Upper bound on pooled marker RectTransforms per icon type.")]
     private int poolCapPerIconType = 64;
 
+    [Header("Reveal (T-074 step 2)")]
+    [SerializeField, Min(0f), Tooltip("Unscaled seconds the eye-grow reveal takes when the big map opens: the authored 'Eye' group scales up while the crop widens from the opening crop to the medium one. 0 snaps straight to the medium crop. Unscaled on purpose - the world is paused while the map is up.")]
+    private float revealSeconds = 0.9f;
+
+    [SerializeField, Min(1f), Tooltip("Target scale of the authored 'Eye' group at the end of the reveal - the eye's frame grows to cover more screen. The player's zoom (bigMapZoom) multiplies on top of the settled crop afterwards (T-053).")]
+    private float eyeRevealScale = 1.35f;
+
     private const string ContentName = "MapContent";
     private const string MapSpaceName = "MapSpace";
     private const string MapArtName = "Art";
@@ -60,6 +67,21 @@ public class MapView : MonoBehaviour
     private float bigMapZoom = 1f;
     private Vector2 bigMapPan;
 
+    // T-074 step 2 reveal state: the unscaled start time (-1 = idle), and the two values the
+    // reveal drives - the crop multiplier (1 at open, medium/open at rest) and the Eye group scale.
+    private RectTransform authoredEyeGroup;
+    private float revealStartedUnscaled = -1f;
+    private float revealCropFactor = 1f;
+    private float revealEyeScale = 1f;
+
+    // T-074: the player's content-space point at the moment the big map opened. The world is paused
+    // while the map is up, so the crop centre is frozen at open and read from here - the BigMap
+    // branch of ApplyFraming is also called with Vector3.zero on pan/zoom/placement changes, so it
+    // cannot recompute the centre from its playerWorld argument.
+    private Vector2 bigMapCenterContent;
+    private Vector2 bigMapZoomCenter;
+    private bool bigMapZoomCenterFrozen;
+
     private readonly Dictionary<MapIconType, Queue<RectTransform>> pools = new Dictionary<MapIconType, Queue<RectTransform>>();
 
     // Authored-canvas state (T-069 step 3, decision C). Not serialized: bound at scene load from
@@ -67,6 +89,8 @@ public class MapView : MonoBehaviour
     private bool authored;
     private GameObject authoredInstance;
     private RectTransform authoredBigViewport;
+    private RectTransform pupilViewport;
+    private GameObject pupilMaskGO;
     private RectTransform authoredPinRoot;
     private MapPinFit solvedFit;
     private WorldMapAreaConfig areaConfig;
@@ -75,12 +99,24 @@ public class MapView : MonoBehaviour
     /// built at runtime (T-069 step 3).</summary>
     public bool IsAuthored => authored;
 
+    /// <summary>The root of the authored per-area canvas this view is bound onto, or null on the
+    /// legacy path. MapToggle reparents the big eye under it on scenes that ship an authored map
+    /// (2026-12-07): one canvas, one scale mode, and the eye immune to the HUD's fades.</summary>
+    public GameObject AuthoredInstance => authoredInstance;
+
     /// <summary>The display surface for the authored path: the prefab's WorldMapAreaConfig when
     /// present. One area reads exactly one surface (authored -> prefab, legacy -> definition), so
     /// the two can never disagree inside an area (2026-12-05: knobs moved onto the canvas).</summary>
     private WorldMapAreaConfig Cfg => areaConfig;
 
     private float CropMetres => authored && areaConfig != null ? areaConfig.MinimapCropMetres : (definition != null ? definition.MinimapCropMetres : 110f);
+
+    /// <summary>T-074 step 2: the crop the reveal settles on, in world metres. Authored reads the
+    /// area config - the knob lives on the canvas like every other framing knob; the legacy
+    /// definition carries no such knob, so it falls back to a multiple of its minimap crop.</summary>
+    private float MediumCropMetres => authored && areaConfig != null
+        ? areaConfig.BigMapMediumCropMetres
+        : (definition != null ? definition.MinimapCropMetres * 2.4f : CropMetres * 2.4f);
 
     /// <summary>The minimap crop radius in world metres for the authored path (cull + goal clamp).</summary>
     public float AuthoredCropRadiusMetres => CropMetres * 0.5f;
@@ -109,7 +145,7 @@ public class MapView : MonoBehaviour
 
     private RectTransform ActiveViewport => framing == Framing.Minimap
         ? minimapViewport
-        : (authored ? authoredBigViewport : bigMapViewpport);
+        : (authored ? (pupilViewport != null ? pupilViewport : authoredBigViewport) : bigMapViewpport);
 
     /// <summary>Builds the content root under the active viewport. Safe to call again: it rebuilds
     /// from scratch, which is what a scene change or a definition change needs.</summary>
@@ -289,10 +325,69 @@ public class MapView : MonoBehaviour
             pins[i].ApplyIcon(catalog.Get(pins[i].IconType));
         }
 
+        authoredEyeGroup = authoredGO.transform.Find("Eye") as RectTransform;
+        if (authoredEyeGroup == null)
+            Debug.LogError(name + ": the authored canvas '" + authoredGO.name + "' has no 'Eye' node, so the T-074 reveal cannot scale the eye while the crop widens - the reveal will still widen the crop. Author an 'Eye' RectTransform at the iris centre holding PupilMask and 'parpado grande' (T-074 step 2).", this);
+
+        EnsurePupilMask();
+
         Debug.Log(name + " bound the authored canvas '" + authoredGO.name + "' for scene '" + gameObject.scene.name + "': scale " + solvedFit.Scale.ToString("E3", System.Globalization.CultureInfo.InvariantCulture) +
                   " normalised units per metre, rotation " + solvedFit.RotationDegrees.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg, separation " +
                   solvedFit.WorldSeparationMetres.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m (T-069 step 3, decision C).", this);
         return true;
+    }
+
+    /// <summary>T-074: bind the AUTHORED pupil-mask node on the canvas - the eye's opening - as the
+    /// BigMap viewport. The node, its circle sprite and its Mask are authored in the scene (and, from
+    /// step 3, on the per-area prefab) so the editor shows exactly what the runtime clips to, and a
+    /// designer seats it on the iris by dragging it: position and size live on its RectTransform,
+    /// never in code knobs. Nothing here creates, re-seats or fills in anything - a missing or
+    /// half-authored node is named loudly in the console and the scene is left alone, the same rule
+    /// MapToggle.ValidateAuthoredEyeOrder applies to the eye order (2026-12-07). Without a usable
+    /// node the big map falls back to the unclipped viewport and this error is the only signal.</summary>
+    private void EnsurePupilMask()
+    {
+        if (authoredInstance == null || pupilViewport != null) return;
+
+        RectTransform pupil = FindByName(authoredInstance.transform, "PupilMask");
+        if (pupil == null)
+        {
+            Debug.LogError(name + ": the authored canvas '" + authoredInstance.name + "' has no 'PupilMask' node, so the big map cannot be clipped to the eye's opening and draws unclipped. Author the node as a child of the canvas's 'Eye' group - RectTransform + Image (circle sprite) + Mask with showMaskGraphic off - placed BEFORE 'parpado grande', then seat it on the iris in the editor (T-074).", this);
+            return;
+        }
+
+        Mask mask = pupil.GetComponent<Mask>();
+        Image img = pupil.GetComponent<Image>();
+        if (mask == null || img == null || img.sprite == null)
+        {
+            Debug.LogError(name + ": the authored 'PupilMask' node on '" + authoredInstance.name + "' is incomplete - Mask " + (mask != null ? "ok" : "MISSING") + ", Image " + (img != null ? "ok" : "MISSING") + ", sprite " + (img != null && img.sprite != null ? "ok" : "MISSING") + ". The node must carry all three (Mask with showMaskGraphic off so the circle is never drawn); the runtime will not fill them in. Fix the node in the editor (T-074).", this);
+            return;
+        }
+
+        // A stray Scene-view gizmo drag once saved the mask at scale 0 (2026-12-09): every node
+        // under it - the whole map - then drew nothing and the player saw only fondo, with a clean
+        // console. The reveal scales the Eye PARENT, never this node, so anything but 1 here is
+        // authored corruption: name it and refuse to bind, instead of silently drawing nothing.
+        if ((pupil.localScale - Vector3.one).sqrMagnitude > 0.0001f)
+        {
+            Debug.LogError(name + ": the authored 'PupilMask' node on '" + authoredInstance.name + "' has localScale " + pupil.localScale + ", but the eye mask must sit at scale 1 - the reveal scales its 'Eye' parent, not this node. At any other scale the clip is the wrong size, and at zero the map draws nothing at all. Fix the node's scale in the editor (T-074).", this);
+            return;
+        }
+
+        pupilMaskGO = pupil.gameObject;
+        pupilViewport = pupil;
+    }
+
+    /// <summary>Finds a descendant at ANY depth by name. <c>Transform.Find</c> with a simple name
+    /// only matches DIRECT children (recursion needs a '/' path), and the pupil mask lives one
+    /// level deeper now that the eye parts sit under the 'Eye' group (T-074 step 2) - measured
+    /// 2026-12-09: the bind logged "no PupilMask node" and the big map silently lost its clip.</summary>
+    private static RectTransform FindByName(UnityEngine.Transform root, string childName)
+    {
+        RectTransform[] all = root.GetComponentsInChildren<RectTransform>(true);
+        for (int i = 0; i < all.Length; i++)
+            if (all[i].name == childName) return all[i];
+        return null;
     }
 
     /// <summary>The solved two-pin fit of the authored canvas; default on the legacy path.</summary>
@@ -328,6 +423,23 @@ public class MapView : MonoBehaviour
         if (definition == null) return false;
         contentPoint = definition.WorldToMapPoint(world);
         return true;
+    }
+
+    /// <summary>T-074: the one world-to-content-point seam for a crop centre. Authored reads the
+    /// solved fit's content pixels; legacy applies the whole-map placement, because a crop centre is
+    /// measured against the VIEWPORT (the placed picture), exactly as the minimap's is. Returns the
+    /// content centre, or zero when there is nothing to project onto.</summary>
+    private Vector2 ProjectWorldToContent(Vector3 world)
+    {
+        if (authored)
+        {
+            Vector2 px;
+            if (TryProjectToContentPx(world, out px)) return px;
+            return Vector2.zero;
+        }
+
+        if (definition == null) return Vector2.zero;
+        return definition.ApplyMapPlacement(definition.WorldToMapPoint(world));
     }
 
     /// <summary>Writes the definition's Whole map placement knobs to the MapSpace node, which is the
@@ -387,8 +499,31 @@ public class MapView : MonoBehaviour
     private void LateUpdate()
     {
         if (!IsBuilt) return;
-        if (ApplyWholeMapPlacement() && framing == Framing.BigMap)
+        bool placementChanged = ApplyWholeMapPlacement();
+        bool revealChanged = AdvanceReveal();
+        if (framing == Framing.BigMap && (placementChanged || revealChanged))
             ApplyFraming(Vector3.zero);
+    }
+
+    /// <summary>T-074 step 2: advance the eye-grow reveal one frame and say whether the crop or the
+    /// eye scale changed, so LateUpdate knows when to re-apply framing. Runs on UNSCALED time because
+    /// the world is paused while the map is up. Smoothstep in, holds at the medium crop and the eye
+    /// scale once finished - <c>bigMapZoom</c> keeps multiplying on top afterwards, so the player's
+    /// zoom (T-053) is never disturbed by the reveal having settled.</summary>
+    private bool AdvanceReveal()
+    {
+        if (revealStartedUnscaled < 0f) return false;
+        float t = revealSeconds > 0.0001f ? (Time.unscaledTime - revealStartedUnscaled) / revealSeconds : 1f;
+        if (t > 1f) t = 1f;
+        float eased = t * t * (3f - 2f * t);
+        float newCrop = Mathf.Lerp(1f, MediumCropMetres / Mathf.Max(0.0001f, CropMetres), eased);
+        float newEye = Mathf.Lerp(1f, eyeRevealScale, eased);
+        bool changed = !Mathf.Approximately(newCrop, revealCropFactor) || !Mathf.Approximately(newEye, revealEyeScale);
+        revealCropFactor = newCrop;
+        revealEyeScale = newEye;
+        if (authoredEyeGroup != null) authoredEyeGroup.localScale = Vector3.one * revealEyeScale;
+        if (t >= 1f) revealStartedUnscaled = -1f; // settled: stop waking LateUpdate every frame
+        return changed;
     }
 
     /// <summary>A placeholder definition has no calibration, so it shows the drawing plus a label
@@ -425,6 +560,13 @@ public class MapView : MonoBehaviour
         authored = false;
         authoredInstance = null;
         authoredBigViewport = null;
+        authoredEyeGroup = null;
+        revealStartedUnscaled = -1f;
+        revealCropFactor = 1f;
+        revealEyeScale = 1f;
+        if (pupilMaskGO != null) Destroy(pupilMaskGO);
+        pupilMaskGO = null;
+        pupilViewport = null;
         authoredPinRoot = null;
         solvedFit = default(MapPinFit);
         areaConfig = null;
@@ -445,7 +587,41 @@ public class MapView : MonoBehaviour
     {
         if (!IsBuilt) return;
         framing = target;
+        // T-074: freeze the big map's crop centre at open. The world is paused while the map is up,
+        // so the player cannot move and the centre stays valid for the whole time the map is open.
+        if (target == Framing.BigMap)
+        {
+            bigMapCenterContent = ProjectWorldToContent(playerWorld);
+            // T-074: the zoom is NOT armed here - the open chain calls BeginReveal once the big
+            // eye has finished opening, so the sequence reads closed eye, open, then zoom
+            // (2026-12-09 user direction). Until then the map holds its open crop.
+            revealStartedUnscaled = -1f;
+            revealCropFactor = 1f;
+            revealEyeScale = 1f;
+            bigMapZoomCenterFrozen = false;
+        }
+        else
+        {
+            // Closed: everything the reveal drove goes back to rest. The authored canvas is off
+            // from here, so the snap is never seen; the next open replays the reveal from zero.
+            revealStartedUnscaled = -1f;
+            revealCropFactor = 1f;
+            revealEyeScale = 1f;
+            if (authoredEyeGroup != null) authoredEyeGroup.localScale = Vector3.one;
+        }
         ApplyFraming(playerWorld);
+    }
+
+    /// <summary>T-074: arms the eye-grow zoom. <see cref="SetFraming"/> deliberately does NOT
+    /// start it: the open chain (MapToggle) calls this once the big eye has finished opening, so
+    /// the sequence reads closed eye, open, then zoom (2026-12-09 user direction). Until it is
+    /// armed the big map simply holds its open crop - which is exactly the closed-eye beat.</summary>
+    public void BeginReveal()
+    {
+        if (!IsBuilt || framing != Framing.BigMap) return;
+        revealStartedUnscaled = Time.unscaledTime;
+        revealCropFactor = 1f;
+        revealEyeScale = 1f;
     }
 
     /// <summary>Per-frame follow of the player while in the minimap framing.</summary>
@@ -532,32 +708,37 @@ public class MapView : MonoBehaviour
         }
         else
         {
-            // Authored canvas (decision D + 2026-12-05): the big map shows the canvas AS THE
-            // DESIGNER LAID IT OUT - identity transform (times the player's zoom), no runtime fit
-            // and no padding border. Margins on the canvas are the designer's; the runtime must
-            // not second-guess them. Pan (T-053) still moves the content within the window.
-            if (authored)
-            {
-                framingScale = bigMapZoom;
-                contentRoot.localScale = Vector3.one * framingScale;
-                contentRoot.anchoredPosition = ClampOffset(bigMapPan, content * framingScale, window);
-                baseImage.raycastTarget = true;
-            }
-            else
-            {
-                // FIT against the drawing turned-but-not-magnified. Using the placed box here divided
-                // the fit by Map Scale Multiplier while the MapSpace node still multiplied by it, so the
-                // art stayed pinned to the frame and only the pins grew - the bug reported 11/15/2026.
-                // The clamp two lines below keeps using the PLACED box, because that is what is on screen.
-                Vector2 fit = definition.FitContentSize;
-                float fitX = fit.x > 0.0001f ? (window.x - definition.BigMapPaddingPixels * 2f) / fit.x : 1f;
-                float fitY = fit.y > 0.0001f ? (window.y - definition.BigMapPaddingPixels * 2f) / fit.y : 1f;
-                framingScale = Mathf.Max(0.0001f, Mathf.Min(fitX, fitY)) * bigMapZoom;
+            // T-074 (design request 2026-12-08): the big map OPENS AS A PLAYER-CENTRED CROP - the
+            // same crop the minimap uses - instead of the whole drawing fitted to the screen. It is
+            // centred on bigMapCenterContent (frozen at open; the world is paused while the map is
+            // up), scaled so cropUnits of content fill the window, and bigMapZoom multiplies on top
+            // for the reveal and the future free zoom (D-11 Q7 / T-053). Pan still moves the crop.
+            //
+            // The crop size is CropMetres for now (the minimap's knob), so the big map opens on the
+            // very same world area as the HUD window, much larger. The reveal (T-074 step 2) will
+            // animate this toward the medium crop. Authored content is pixels (crop metres through
+            // the solved pixels-per-metre); legacy content is map-space metres (factor 1).
+            float cropUnits = CropMetres * (authored ? solvedFit.Scale : 1f) * revealCropFactor;
+            float cropScale = cropUnits > 0.0001f ? window.x / cropUnits : 1f;
+            framingScale = cropScale * bigMapZoom;
 
-                contentRoot.localScale = Vector3.one * framingScale;
-                contentRoot.anchoredPosition = ClampOffset(bigMapPan, content * framingScale, window);
-                baseImage.raycastTarget = true;
+            // T-074: the zoom freezes its centre at open - the content-local point sitting at the
+            // window centre on the first frame (clamped or not, that is the point the player
+            // actually sees centred) - and every later frame scales around THAT point:
+            // offset = pan - centre * scale. Re-deriving the offset from bigMapCenterContent plus
+            // a per-frame ClampOffset made the view slide sideways while the scale changed (the
+            // clamp bound moves with the scale), which read as "zooms to the side" instead of a
+            // pure zoom (measured 2026-12-09).
+            if (!bigMapZoomCenterFrozen)
+            {
+                Vector2 openOffset = ClampOffset(bigMapPan - bigMapCenterContent * framingScale, content * framingScale, window);
+                bigMapZoomCenter = -openOffset / Mathf.Max(0.0001f, framingScale);
+                bigMapZoomCenterFrozen = true;
             }
+
+            contentRoot.localScale = Vector3.one * framingScale;
+            contentRoot.anchoredPosition = bigMapPan - bigMapZoomCenter * framingScale;
+            baseImage.raycastTarget = true;
         }
 
         if (!Mathf.Approximately(lastAppliedScale, framingScale))

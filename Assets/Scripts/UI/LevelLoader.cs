@@ -25,6 +25,24 @@ public class LevelLoader : MonoBehaviour
         { "Pueblo", "Village" },
     };
 
+    /// <summary>True while the loading veil still covers the screen (a child CanvasGroup is above
+    /// ~0 alpha). MapToggle refuses to open the big map under it: pausing the world freezes this
+    /// Animator (only EyeAnimation carries the play-while-paused mechanism), so an M pressed mid-
+    /// fade used to strand the veil at ~90% opacity over the map for as long as the map stayed up
+    /// (measured 2026-12-09: alpha frozen at 0.90 while the map was open).</summary>
+    public bool IsVeilUp
+    {
+        get
+        {
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                UnityEngine.CanvasGroup cg = transform.GetChild(i).GetComponent<UnityEngine.CanvasGroup>();
+                if (cg != null && cg.alpha > 0.05f) return true;
+            }
+            return false;
+        }
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

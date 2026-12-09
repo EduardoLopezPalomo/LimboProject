@@ -52,6 +52,22 @@ public class MapToggle : MonoBehaviour
     [SerializeField, Min(0.25f), Tooltip("T-058 M2: how long the open/close chain may stay mid-transition before it is declared stalled and completed by force. Measured on the authored clips (Eye_Close 0.517 s, Eye_Open 0.483 s), a full chain is about 1.0 s, so the default is roughly three times the longest single step and cannot cut a legitimate animation short. Counted in UNSCALED seconds on purpose: the map pauses the world as it opens, and a scaled clock would never advance far enough to notice anything. Raise it if a longer eye animation is ever authored.")]
     private float busyTimeoutUnscaledSeconds = 1.5f;
 
+    [Header("Open sequence (T-074)")]
+    [SerializeField, Min(0f), Tooltip("T-074: how long the big eye holds its CLOSED pose before it opens, in unscaled seconds. 0 opens on the next frame. The zoom is armed only after the open finishes, so the sequence reads: minimap closes (visible), HUD hides, big eye appears closed, holds, opens, then zooms.")]
+    private float closedHoldSeconds = 0.25f;
+
+    private float closedHoldStartedUnscaled = -1f;
+
+    [Header("HUD while the map owns the screen")]
+    [SerializeField, Tooltip("The HUD's CanvasGroup (the UI/HUD node), hidden while the big map is open so health, stamina and the ability buttons do not sit over the drawing. Restored on close. Left empty it is resolved once from the PlayerHUDMenu's CanvasGroup.")]
+    private UnityEngine.CanvasGroup hudGroup;
+
+    private bool hudGroupLookupAttempted;
+    private bool hudHidden;
+    private float hudAlphaWas = 1f;
+    private bool hudBlocksWas = true;
+    private bool hudInteractableWas = true;
+
     private enum State { Mini, Busy, Big }
 
     private State state = State.Mini;
@@ -96,10 +112,75 @@ public class MapToggle : MonoBehaviour
         miniRoot.SetActive(true);
         bigRoot.SetActive(false);
         miniEye.SetOpenInstant();
+        ValidateAuthoredEyeOrder();
         EnterState(State.Mini);
 
         if (mapService != null)
             mapService.ShowMinimap();
+    }
+
+    /// <summary>
+    /// 2026-12-07 user direction: the editor must be true to the game, so the eye's ordering is
+    /// AUTHORED in the scene and this method only VERIFIES it. A runtime rewrite is exactly what the
+    /// user did not want: it makes the editor lie about what the game draws. If the authored order is
+    /// ever wrong, say so loudly and leave the scene alone; a designer fixes the hierarchy in the
+    /// editor.
+    ///
+    /// The contract as of T-074 step 2 (fondo moved inside the group 2026-12-09, user direction:
+    /// the eye background grows WITH the iris, so it must share the group's transform): the 'Eye'
+    /// group is the canvas's LAST direct child (the lids must draw over everything); inside 'Eye',
+    /// 'fondo' is FIRST (the eye background, behind the map) and 'parpado grande' is LAST (the lids,
+    /// over the map and over PupilMask). The group exists so the reveal can scale the whole eye -
+    /// background, opening and lids together - with one transform: the Animator's clips own the
+    /// lids' local transforms, so nothing else may write to them.
+    /// </summary>
+    private void ValidateAuthoredEyeOrder()
+    {
+        MapView view = mapService != null ? mapService.View : null;
+        if (view == null || !view.IsAuthored) return;
+
+        GameObject canvasRoot = view.AuthoredInstance;
+        if (canvasRoot == null)
+        {
+            Debug.LogError(name + ": the view reports an authored bind but exposes no authored instance, so the big eye has no canvas to live on.", this);
+            return;
+        }
+
+        UnityEngine.Transform eyeT = DirectChild(canvasRoot.transform, "Eye");
+        if (eyeT == null)
+        {
+            Debug.LogError(name + ": the authored map canvas '" + canvasRoot.name + "' is missing the 'Eye' group as a direct LAST child. 'fondo', PupilMask and 'parpado grande' must live under one scalable node so the T-074 reveal grows the whole eye together - the Animator owns the lids' local transforms, so the reveal needs its own transform to write. Fix the hierarchy in the editor.", this);
+            return;
+        }
+        if (eyeT.GetSiblingIndex() != canvasRoot.transform.childCount - 1)
+            Debug.LogError(name + ": the 'Eye' group is sibling " + eyeT.GetSiblingIndex() + " of " + canvasRoot.transform.childCount + ", not last - the lids would draw under content. Fix the hierarchy in the editor.", this);
+
+        UnityEngine.Transform fondoT = DirectChild(eyeT, "fondo");
+        if (fondoT == null)
+        {
+            Debug.LogError(name + ": the 'Eye' group is missing 'fondo' (the eye background, FIRST direct child) - it must sit under the map and inside the group so the reveal grows it with the iris. Fix the hierarchy in the editor (T-069, 2026-12-07).", this);
+            return;
+        }
+        if (fondoT.GetSiblingIndex() != 0)
+            Debug.LogError(name + ": 'fondo' is sibling " + fondoT.GetSiblingIndex() + " of " + eyeT.childCount + " inside 'Eye', not first - the eye background would draw over the map. Fix the hierarchy in the editor.", this);
+
+        UnityEngine.Transform parpadoT = DirectChild(eyeT, "parpado grande");
+        if (parpadoT == null)
+        {
+            Debug.LogError(name + ": the 'Eye' group has no 'parpado grande' (the lids) as a direct child. Fix the hierarchy in the editor (T-074 step 2).", this);
+            return;
+        }
+        if (parpadoT.GetSiblingIndex() != eyeT.childCount - 1)
+            Debug.LogError(name + ": 'parpado grande' is sibling " + parpadoT.GetSiblingIndex() + " of " + eyeT.childCount + " inside 'Eye', not last - the lids would draw under content. Fix the hierarchy in the editor.", this);
+    }
+
+    /// <summary>Direct-child lookup by name. Transform.Find searches descendants too, and the eye's
+    /// contract is about depth-1 structure, so the search must not descend.</summary>
+    private static UnityEngine.Transform DirectChild(UnityEngine.Transform parent, string childName)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+            if (parent.GetChild(i).name == childName) return parent.GetChild(i);
+        return null;
     }
 
     private void OnDestroy()
@@ -171,6 +252,17 @@ public class MapToggle : MonoBehaviour
             return false;
         }
 
+        // The loading veil holds the screen while it fades (2026-12-09): opening the map pauses the
+        // world, and the LevelLoader's Animator does not advance at timeScale 0, so a veil caught
+        // mid-fade freezes over the drawing for the whole session the map is up. Refuse the press
+        // and say why, the same way the pause gate below does.
+        LevelLoader loader = FindFirstObjectByType<LevelLoader>();
+        if (loader != null && loader.IsVeilUp)
+        {
+            blocker = "the loading screen is still fading in - the map pauses the world and that freezes the loading Animator, stranding the veil over the drawing";
+            return false;
+        }
+
         blocker = null;
         return true;
     }
@@ -208,17 +300,23 @@ public class MapToggle : MonoBehaviour
         TimeEffectsManager.PauseGame();
         SetCameraLocked(true);
 
-        if (mapService != null)
-            mapService.ShowBigMap();
-
+        // Beat 1 (2026-12-09 user direction): the HUD minimap closes VISIBLE. The HUD stays up and
+        // the authored canvas stays off until the mini eye has closed - hiding the HUD first used
+        // to swallow the close, and switching the framing at t=0 started the zoom before the big
+        // eye had even appeared.
         waitingOn = miniEye;
         miniEye.PlayClose(() =>
         {
+            // Beat 2: HUD out, big eye IN and CLOSED, map framed behind the closed lids.
             miniRoot.SetActive(false);
+            SetHudHidden(true);
             bigRoot.SetActive(true);
             bigEye.SetClosedInstant();
-            waitingOn = bigEye;
-            bigEye.PlayOpen(() => EnterState(State.Big));
+            if (mapService != null) mapService.ShowBigMap();
+
+            // Beat 3: hold the closed pose a readable beat, then open; the zoom is armed only when
+            // the open finishes, so the order reads closed -> open -> zoom.
+            closedHoldStartedUnscaled = Time.unscaledTime;
         });
     }
 
@@ -228,6 +326,8 @@ public class MapToggle : MonoBehaviour
 
         if (mapService != null)
             mapService.ShowMinimap();
+
+        SetHudHidden(false);
 
         waitingOn = bigEye;
         bigEye.PlayClose(() =>
@@ -250,6 +350,7 @@ public class MapToggle : MonoBehaviour
         waitingOn = null;
         state = State.Busy;
         busyStartedUnscaled = Time.unscaledTime;
+        closedHoldStartedUnscaled = -1f;
     }
 
     /// <summary>The single way out of Busy. Every step of the chain above lands here, and so does the
@@ -282,6 +383,23 @@ public class MapToggle : MonoBehaviour
     private void Update()
     {
         if (state != State.Busy) return;
+
+        // Beat 3 of the open chain: hold the closed big eye before it opens. Waiting on nothing
+        // during the hold is deliberate: it is a scheduled beat, not a stall, and the watchdog
+        // below must not mistake it for one.
+        if (closedHoldStartedUnscaled >= 0f)
+        {
+            if (Time.unscaledTime - closedHoldStartedUnscaled < closedHoldSeconds) return;
+            closedHoldStartedUnscaled = -1f;
+            waitingOn = bigEye;
+            bigEye.PlayOpen(() =>
+            {
+                // Beat 4: the zoom, armed now so the reveal plays AFTER the eye has opened.
+                if (mapService != null && mapService.View != null) mapService.View.BeginReveal();
+                EnterState(State.Big);
+            });
+            return;
+        }
 
         float waited = Time.unscaledTime - busyStartedUnscaled;
         bool hopeless = waitingOn != null && !waitingOn.CanAnimate;
@@ -336,9 +454,19 @@ public class MapToggle : MonoBehaviour
 
         if (mapService != null)
         {
-            if (big) mapService.ShowBigMap();
+            if (big)
+            {
+                mapService.ShowBigMap();
+                // The watchdog path ends with the eye already OPEN (SetOpenInstant above), so the
+                // zoom is armed right here instead of waiting on a PlayOpen callback that will
+                // never come.
+                if (mapService.View != null) mapService.View.BeginReveal();
+            }
             else mapService.ShowMinimap();
         }
+        closedHoldStartedUnscaled = -1f;
+
+        SetHudHidden(big);
 
         SetCameraLocked(big);
 
@@ -450,6 +578,45 @@ public class MapToggle : MonoBehaviour
 
         playerInputs.look = Vector2.zero;
         lookInputLocked = locked;
+    }
+
+    /// <summary>
+    /// 2026-12-07 user request: "can we make the hud hide when opening a map?" The big map owns the
+    /// screen while it is up, so health, stamina, the ability buttons and the minimap window must not
+    /// sit over the drawing. Done through the HUD's own CanvasGroup (alpha + raycast + interactable)
+    /// rather than SetActive: the HUD keeps its lifecycle and nothing re-registers, and the previous
+    /// values are remembered and restored so a HUD fade owned by another system is not clobbered.
+    /// Called from the two chains AND from ApplyState, so the T-058 watchdog path ends in the same
+    /// state the animation path does.
+    /// </summary>
+    private void SetHudHidden(bool hidden)
+    {
+        if (hudGroup == null && !hudGroupLookupAttempted)
+        {
+            hudGroupLookupAttempted = true;
+            PlayerHUDMenu probe = FindFirstObjectByType<PlayerHUDMenu>();
+            if (probe != null) hudGroup = probe.GetComponent<UnityEngine.CanvasGroup>();
+            else Debug.LogWarning(name + ": found no PlayerHUDMenu in the scene, so the HUD cannot be hidden while the map is open.", this);
+        }
+
+        if (hudGroup == null || hudHidden == hidden) return;
+
+        hudHidden = hidden;
+        if (hidden)
+        {
+            hudAlphaWas = hudGroup.alpha;
+            hudBlocksWas = hudGroup.blocksRaycasts;
+            hudInteractableWas = hudGroup.interactable;
+            hudGroup.alpha = 0f;
+            hudGroup.blocksRaycasts = false;
+            hudGroup.interactable = false;
+        }
+        else
+        {
+            hudGroup.alpha = hudAlphaWas;
+            hudGroup.blocksRaycasts = hudBlocksWas;
+            hudGroup.interactable = hudInteractableWas;
+        }
     }
 
     private bool ValidateReferences()
