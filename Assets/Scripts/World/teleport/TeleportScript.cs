@@ -38,7 +38,7 @@ public class TeleportScript : MonoBehaviour
             }
 
             EventSystem.current.SetSelectedGameObject(acceptButton);
-            TimeEffectsManager.PauseGame();
+            TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.TeleportPopup);
 
 
         }

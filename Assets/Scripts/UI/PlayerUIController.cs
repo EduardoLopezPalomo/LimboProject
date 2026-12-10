@@ -107,7 +107,7 @@ public class PlayerUIController : MonoBehaviour
         playerUI.SetActive(false);
         PauseMenu.SetActive(true);
         SwitchActionMap("UI");
-        TimeEffectsManager.PauseGame();
+        TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.PauseMenu);
 
         FadePauseVolume(TotalVolumeDB);
     }
@@ -124,7 +124,7 @@ public class PlayerUIController : MonoBehaviour
         playerUI.SetActive(false);
         AblityMenu.SetActive(true);
         SwitchActionMap("UI");
-        TimeEffectsManager.PauseGame();
+        TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.AbilityMenu);
 
         FadePauseVolume(TotalVolumeDB);
 
@@ -191,7 +191,12 @@ public class PlayerUIController : MonoBehaviour
         if (HasSlot("playerUI", playerUI)) playerUI.SetActive(true);
         panel.SetActive(false);
         SwitchActionMap("Player");
-        TimeEffectsManager.ResumeGame();
+        // D-18: the popped owner is the panel being restored, so this releases the MENU's own hold
+        // and nobody else's - with the big map open underneath (Escape over the map, then Back),
+        // the map still owns the clock and the world stays frozen under the drawing.
+        TimeEffectsManager.ResumeGame(panel == AblityMenu
+            ? TimeEffectsManager.PauseOwner.AbilityMenu
+            : TimeEffectsManager.PauseOwner.PauseMenu);
 
         FadePauseVolume(0f);
     }

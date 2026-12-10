@@ -41,7 +41,8 @@ public class PopUpUI : MonoBehaviour
             LevelLoader.Instance.LoadLevelAndTeleportAsync(sceneName, pointNewScene, rotationNewScene, true);
         }
         playerInput.SwitchCurrentActionMap("Player");
-        TimeEffectsManager.ResumeGame();
+        // D-18: pops the popup's own owner - the one TeleportScript pushed on the trigger.
+        TimeEffectsManager.ResumeGame(TimeEffectsManager.PauseOwner.TeleportPopup);
     }
 
     public void Cancel()
@@ -53,6 +54,6 @@ public class PopUpUI : MonoBehaviour
             playerInput.SwitchCurrentActionMap("Player");
         }
 
-        TimeEffectsManager.ResumeGame();
+        TimeEffectsManager.ResumeGame(TimeEffectsManager.PauseOwner.TeleportPopup);
     }
 }

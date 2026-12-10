@@ -1,46 +1,95 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
-public static class TimeEffectsManager 
+public static class TimeEffectsManager
 {
-    private static bool isPaused = false;
+    /// <summary>
+    /// D-18 option 1 (answered 2026-11-17; implemented 2026-12-10 for the bug the user hit testing
+    /// the map: big map open -> Escape -> Continue handed the clock back while the map still owned
+    /// the screen, and the HUD came back with it). The world clock is reference-counted over NAMED
+    /// owners instead of one boolean: a screen pushes its owner on PauseGame and pops it on
+    /// ResumeGame, timeScale goes to 0 on the first push, and the clock is released only when the
+    /// set empties. Both directions are idempotent per owner, so one screen's close can no longer
+    /// release a clock another screen still holds.
+    /// </summary>
+    public enum PauseOwner
+    {
+        /// <summary>The big map (MapToggle): owns the screen while it is up.</summary>
+        Map,
+        /// <summary>The pause menu: pushed by PlayerUIController.PressStartButton, popped by
+        /// PauseMenu.Continue / MainMenu and by PlayerUIController.RestoreFrom.</summary>
+        PauseMenu,
+        /// <summary>The ability menu: pushed by PlayerUIController.PressAbilityMenuButton, popped
+        /// by PlayerUIController.RestoreFrom.</summary>
+        AbilityMenu,
+        /// <summary>The death menu: pushed by DeathMenu.OnEnable, popped by its ReStartGame and
+        /// MainMenu.</summary>
+        DeathMenu,
+        /// <summary>The teleport confirmation popup: pushed by TeleportScript on the trigger,
+        /// popped by PopUpUI.Confirm / Cancel.</summary>
+        TeleportPopup
+    }
+
+    private static readonly HashSet<PauseOwner> pauseOwners = new HashSet<PauseOwner>();
     private static CoroutineRunner runner;
     private static float defaultTimeScale = 1f;
 
     /// <summary>
-    /// T-058 M4: the read-only half of the latch. There is still exactly one boolean and no owner
-    /// concept - deciding who may pause whom is decision D-18, not this line - but a caller that is
-    /// about to pause now has a way to ask whether somebody else already has the world stopped, which
-    /// is the difference between "the map opens" and "the map opens and the next menu to close hands
-    /// the clock back while it is still on screen" (MapToggle.CanOpenMap). Read-only on purpose: a
-    /// setter here would be a second latch wearing the first one's clothes.
+    /// True while at least one owner holds the clock. T-058 M4's MapToggle.CanOpenMap reads it to
+    /// refuse opening the map over another paused screen - and since D-18 the map's own push keeps
+    /// it true until the map closes, so "already paused" and "someone owns the world" are still the
+    /// same fact; only the release side is per owner now.
     /// </summary>
-    public static bool IsPaused => isPaused;
+    public static bool IsPaused => pauseOwners.Count > 0;
 
-    public static void PauseGame()
+    /// <summary>Pushes an owner. The clock stops on the FIRST push only; pushing while someone
+    /// already holds the clock changes nothing but the set - the old boolean's no-op, kept.</summary>
+    public static void PauseGame(PauseOwner owner)
     {
-        if(!isPaused)
+        if (pauseOwners.Count == 0)
         {
             EnsureRunner();
             runner.CancelActiveSlowMo();
-            
+
             Time.timeScale = 0f;
-            isPaused = true;
         }
+
+        pauseOwners.Add(owner);
     }
-    
-    public static void ResumeGame()
+
+    /// <summary>Pops an owner; the clock is released only when the set empties. A pop without a
+    /// matching push is a no-op that deliberately does NOT touch timeScale - the resume-without-
+    /// pause sites D-18 flagged (PauseMenu, PopUpUI) must not be able to stomp a running
+    /// slow-motion, and the old boolean let a stray resume clear whoever's pause it was.</summary>
+    public static void ResumeGame(PauseOwner owner)
     {
-        if(isPaused)
+        if (!pauseOwners.Remove(owner)) return;
+
+        if (pauseOwners.Count == 0)
         {
             Time.timeScale = defaultTimeScale;
-            isPaused = false;
         }
     }
+
+    /// <summary>
+    /// D-18's static-state rule: new scene -> empty owner set. Static state survives a level load,
+    /// and an owner destroyed mid-load without its pop (the unload order beating a scene object's
+    /// ResumeGame) would keep the NEXT scene frozen forever. LevelLoader calls this once the
+    /// requested scene name resolves - a refused load leaves the owners alone - and the clock is
+    /// released with the set, because a fresh scene is unpaused by definition.
+    /// </summary>
+    public static void ClearPauseOwners()
+    {
+        pauseOwners.Clear();
+        Time.timeScale = defaultTimeScale;
+    }
+
+
     
     public static void DoParrySlowMotion(float scale, float duration, float recoverDuration)
     {
-        if (isPaused) return; 
+        if (IsPaused) return; 
 
         EnsureRunner();
         runner.StartSlowMo(scale, duration, recoverDuration);

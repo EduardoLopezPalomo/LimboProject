@@ -216,7 +216,10 @@ public class MapToggle : MonoBehaviour
             playerInputs.OnOpenMapEvent.RemoveListener(ToggleMap);
 
         SetCameraLocked(false);
-        TimeEffectsManager.ResumeGame();
+        // D-18: pops the map's OWN owner and nobody else's - destroying a MapToggle (the T-043
+        // duplicate at level start, a scene change) can no longer hand the clock back to a
+        // DeathMenu or a pause menu that is still up.
+        TimeEffectsManager.ResumeGame(TimeEffectsManager.PauseOwner.Map);
     }
 
     /// <summary>The OpenMap entry point.
@@ -324,7 +327,7 @@ public class MapToggle : MonoBehaviour
     private void OpenBigMap()
     {
         BeginTransition(State.Mini);
-        TimeEffectsManager.PauseGame();
+        TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.Map);
         SetCameraLocked(true);
         SetUiMapForPointer(true);
 
@@ -365,7 +368,7 @@ public class MapToggle : MonoBehaviour
             miniRoot.SetActive(true);
             miniEye.SetClosedInstant();
             SetCameraLocked(false);
-            TimeEffectsManager.ResumeGame();
+            TimeEffectsManager.ResumeGame(TimeEffectsManager.PauseOwner.Map);
             waitingOn = miniEye;
             miniEye.PlayOpen(() => EnterState(State.Mini));
         });
@@ -411,6 +414,29 @@ public class MapToggle : MonoBehaviour
     /// </summary>
     private void Update()
     {
+        // The map owns the screen while Big: the HUD hide is re-asserted here every tick, because
+        // another system legitimately re-shows the HUD underneath it. The measured case is the bug
+        // the user reported 2026-12-10 on the D-18 ordering: Continue reactivates the HUD root,
+        // PlayerHUDMenu.OnEnable runs Init, and Init writes alpha=1 from the options setting - over
+        // MapToggle's hide, with the hudHidden flag then refusing to re-write it. One comparison per
+        // frame while Big, write only on mismatch (the T-046 pattern). The CLOCK needs no such
+        // re-assert since D-18: the owner set makes a stray resume impossible instead of merely
+        // unlikely.
+        if (state == State.Big)
+        {
+            ReassertHudHidden();
+
+            // Second surface of the same ownership (found by the user's test 2026-12-10, right
+            // after the pause fix landed): the pause path switches the current action map to UI
+            // (PressStartButton) and back (ChangeToPlayer on Continue), and switching back DISABLES
+            // the UI map - the pointer module goes deaf (T-075 fix 2: no hover, no drag-pan, no
+            // wheel), so the drawing stays visible but inoperable. Re-asserting here re-enables it
+            // on the next tick; the owned-flag keeps the close path honest - only a map this method
+            // enabled is ever disabled by it - and while the pause menu owns the current map the
+            // call is a no-op.
+            SetUiMapForPointer(true);
+        }
+
         if (state != State.Busy) return;
 
         // Beat 3 of the open chain: hold the closed big eye before it opens. Waiting on nothing
@@ -500,8 +526,8 @@ public class MapToggle : MonoBehaviour
         SetCameraLocked(big);
         SetUiMapForPointer(big);
 
-        if (big) TimeEffectsManager.PauseGame();
-        else TimeEffectsManager.ResumeGame();
+        if (big) TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.Map);
+        else TimeEffectsManager.ResumeGame(TimeEffectsManager.PauseOwner.Map);
 
         EnterState(target);
     }
@@ -685,6 +711,20 @@ public class MapToggle : MonoBehaviour
             hudGroup.blocksRaycasts = hudBlocksWas;
             hudGroup.interactable = hudInteractableWas;
         }
+    }
+
+    /// <summary>Re-writes the HUD hide while the map owns the screen. SetHudHidden cannot do this
+    /// job: its hudHidden flag makes the second call a no-op, which is exactly the state the
+    /// PlayerHUDMenu enable-time Init leaves the HUD in (alpha 1 with the flag already true). The
+    /// close path still owns the restore - SetHudHidden(false) hands back the values saved at hide
+    /// time - so this only ever pushes the hide, never fights it.</summary>
+    private void ReassertHudHidden()
+    {
+        if (hudGroup == null) return;
+
+        if (hudGroup.alpha != 0f) hudGroup.alpha = 0f;
+        if (hudGroup.blocksRaycasts) hudGroup.blocksRaycasts = false;
+        if (hudGroup.interactable) hudGroup.interactable = false;
     }
 
     private bool ValidateReferences()

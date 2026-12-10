@@ -16,7 +16,20 @@ using UnityEngine.UI;
 /// The SNAPSHOT, not a live follow, is the contract: a calibration anchor that moved
 /// would move the whole transform under every icon, and the landmarks are static
 /// (D-21 Q2). The anchor reference is kept for the stale-position drift warning
-/// (T-069 section 6).
+/// (T-069 section 6), now implemented by ValidateForSolve, which the solve runs on
+/// both instantiation paths before it trusts any pin.
+///
+/// The snapshot fields below are CAPTURE-ONLY: they are serialized so the editor capture
+/// survives into play mode - the in-scene instance path never re-captures - but they are
+/// [HideInInspector] so nobody can hand-edit them into disagreeing with the anchor. The
+/// anchor is the single source, and a pin that cannot reach its anchor at solve time is
+/// refused, not solved against stale Inspector data.
+///
+/// At RUNTIME the pins are HIDDEN (user decision 2026-12-10): they are calibration UI for the
+/// editor's drag-onto-the-landmark workflow, and what proves the fit in game is the projected
+/// icons landing on their landmarks. MapView.BuildAuthored switches the pin GameObjects off
+/// after the solve has read them; the editor never runs that path, so what the designer drags
+/// is unaffected, and leaving play mode restores the authored active state.
 ///
 /// The position IS the rect: the designer drags the pin around the canvas (or types its
 /// RectTransform Pos X / Pos Y) and those anchoredPosition values under the fixed-size PinRoot
@@ -31,11 +44,11 @@ public class MapPin : MonoBehaviour
     [SerializeField, Tooltip("The scene object this pin calibrates against - a landmark. Assign it in the Inspector; the pin snapshots its world position and takes its MapMarker icon. No MapMarker on the anchor: one LogError, the pin stays invisible, never a throw (D-21 Q2).")]
     private GameObject anchor;
 
-    [Header("Snapshot (taken at assignment, D-21 Q2)")]
-    [SerializeField, Tooltip("World position captured from the anchor's MapMarker when it was assigned. A moved anchor does NOT move this - the landmarks are static.")]
+    [Header("Snapshot (captured from the anchor, capture-only, D-21 Q2)")]
+    [SerializeField, HideInInspector, Tooltip("World position captured from the anchor's MapMarker. Capture-only - hidden in the Inspector on purpose: the anchor is the single source, so a hand-editable copy here could only ever disagree with it. OnValidate (editor) and SetAnchor (runtime) re-derive it from the anchor, and ValidateForSolve refuses the fit when a pin cannot reach its anchor. A moved anchor does NOT move this - the landmarks are static.")]
     private Vector3 worldPosition;
 
-    [SerializeField, Tooltip("Icon type captured from the anchor's MapMarker when it was assigned.")]
+    [SerializeField, HideInInspector, Tooltip("Icon type captured from the anchor's MapMarker. Capture-only, hidden for the same reason as the world position: a hand-edited glyph here would draw an icon the anchor never asked for.")]
     private MapIconType iconType;
 
     private RectTransform rect;
@@ -90,6 +103,50 @@ public class MapPin : MonoBehaviour
     {
         anchor = newAnchor;
         CaptureFromAnchor();
+    }
+
+    /// <summary>Snapshot-vs-anchor drift that counts as "the anchor moved", in metres. The
+    /// snapshot and the live position are the same computation while nothing moves, so anything
+    /// past a millimetre is real movement, not float noise.</summary>
+    const float SnapshotDriftEpsilonMetres = 0.001f;
+
+    /// <summary>Solve-time guard (T-069 section 6), run by MapView.BuildAuthored on BOTH
+    /// instantiation paths - the in-scene instance and the instantiated prefab - before the
+    /// two-pin fit is solved. Returns false, loudly logged and never a throw, when the pin
+    /// cannot honestly calibrate: no anchor assigned, or the anchor lost its MapMarker. Such a
+    /// pin must not solve against whatever stale snapshot the serialized fields happen to hold.
+    /// This is the other half of closing the Inspector trap: the snapshot fields are capture-only
+    /// (HideInInspector), and a pin that cannot reach its anchor is refused, not guessed at.</summary>
+    public bool ValidateForSolve()
+    {
+        if (anchor == null)
+        {
+            Debug.LogError(name + ": no calibration anchor assigned, so the solve-time guard cannot verify this pin and the fit would calibrate against a stale snapshot. Assign a scene object in the Inspector (D-21 Q2: exactly 2 pins per area).", this);
+            return false;
+        }
+
+        MapMarker marker = anchor.GetComponent<MapMarker>();
+        if (marker == null)
+        {
+            Debug.LogError(name + ": anchor '" + anchor.name + "' has no MapMarker, so the solve-time guard cannot verify this pin (D-21 Q2: one LogError, never a throw). Put a MapMarker on the landmark, or assign a different object.", anchor);
+            return false;
+        }
+
+        // The stale-position drift warning the anchor reference was kept for (T-069 section 6).
+        // The snapshot is frozen at capture time, so an anchor that moved since then leaves the
+        // correspondence stale: the fit would keep projecting every icon from a spot the landmark
+        // no longer occupies. Warn with both numbers and keep solving on the snapshot - a moved
+        // anchor moves the whole transform under every icon, and only the designer can say whether
+        // the landmark or the calibration moved (D-21 Q2: landmarks are static, so this warning
+        // means one of them moved).
+        Vector3 live = marker.MarkerWorldPosition;
+        float drift = Vector3.Distance(live, worldPosition);
+        if (drift > SnapshotDriftEpsilonMetres)
+        {
+            Debug.LogWarning(name + ": anchor '" + anchor.name + "' has moved since the snapshot was taken - its live MapMarker position " + live + " is " + drift.ToString("F2") + " m from the frozen snapshot " + worldPosition + ". The fit continues on the snapshot, but re-place this pin on its landmark or re-author the area (D-21 Q2: landmarks are static).", this);
+        }
+
+        return true;
     }
 
 #if UNITY_EDITOR

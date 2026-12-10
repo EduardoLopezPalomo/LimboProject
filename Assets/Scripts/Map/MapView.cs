@@ -94,6 +94,7 @@ public class MapView : MonoBehaviour
     private RectTransform authoredPinRoot;
     private MapPinFit solvedFit;
     private WorldMapAreaConfig areaConfig;
+    private MapPin[] calibrationPins;
 
     /// <summary>True when the content was bound from an authored per-area prefab instead of being
     /// built at runtime (T-069 step 3).</summary>
@@ -299,6 +300,20 @@ public class MapView : MonoBehaviour
             Debug.LogWarning(name + ": authored prefab '" + authoredGO.name + "' has no WorldMapAreaConfig; using the default guards (100 m separation, scale 5e-4..5e-3). Author one per area (T-069 section 6).", this);
         }
 
+        // T-069 section 6 solve-time guard: a pin that cannot reach its anchor (missing object,
+        // missing MapMarker) must not solve against a stale serialized snapshot. ValidateForSolve
+        // logs the specific problem and carries the stale-position drift warning; here the fit is
+        // refused and the caller falls back, the same way a refused solve below does.
+        for (int i = 0; i < pins.Length; i++)
+        {
+            if (!pins[i].ValidateForSolve())
+            {
+                Debug.LogError(name + ": pin " + i + " of the authored canvas '" + authoredGO.name + "' failed the solve-time guard for scene '" + gameObject.scene.name + "'. Falling back to the legacy runtime-built map (T-069 section 6).", this);
+                authoredInstance = null;
+                return false;
+            }
+        }
+
         solvedFit = MapPinFit.Solve(
             new MapPinPair(pins[0].SnapshotWorldPosition.x, pins[0].SnapshotWorldPosition.z, pins[0].CanvasPosition.x, pins[0].CanvasPosition.y),
             new MapPinPair(pins[1].SnapshotWorldPosition.x, pins[1].SnapshotWorldPosition.z, pins[1].CanvasPosition.x, pins[1].CanvasPosition.y),
@@ -315,16 +330,28 @@ public class MapView : MonoBehaviour
         bigMapZoom = Mathf.Clamp(definition.BigMapMinZoom, definition.BigMapMinZoom, definition.BigMapMaxZoom);
         bigMapPan = Vector2.zero;
 
+        calibrationPins = pins;
         for (int i = 0; i < pins.Length; i++)
-        {
-            // The calibration pins display at the area's STATIC marker size (2026-12-05 request):
-            // what the designer sees on the canvas is the size the map will draw, and it follows
-            // the config knob live in the editor (MapPin.Update) and at bind time here.
-            float staticSize = areaConfig != null ? areaConfig.StaticMarkerSize : (definition != null ? definition.GetMarkerSize(MapMarkerTier.Static) : 34f);
-            RectTransform pinRect = pins[i].GetComponent<RectTransform>();
-            if (pinRect != null) pinRect.sizeDelta = new Vector2(staticSize, staticSize);
             pins[i].ApplyIcon(catalog.Get(pins[i].IconType));
-        }
+
+        // The calibration pins display at the area's STATIC marker size (2026-12-05 request) - but
+        // COMPENSATED, through the same seam as the live markers: bug reported 2026-12-10, the pins
+        // were written here RAW while SetMarkerSize divides by framingScale, so at the big map's
+        // scale the pins drew about twice the on-screen size of every icon (70 configured -> pins
+        // sizeDelta 70, icons 35.6, i.e. pins 137 on-screen). lastAppliedScale is forced to -1 so
+        // the first ApplyFraming re-runs the sizing with the real framingScale even if the stale
+        // value happens to equal the new one and would not fire the event.
+        lastAppliedScale = -1f;
+        ApplyCalibrationPinSizes();
+
+        // The pins are calibration UI, not player-facing content (user decision 2026-12-10): they
+        // exist for the designer to drag onto landmarks in the EDITOR, and what proves the fit at
+        // runtime is the projected icons landing on their landmarks - the teleport icons under the
+        // pins are the visible evidence, at their own compensated sizes. Hidden here, after the
+        // solve and the sizing have read them; leaving play mode restores the authored active
+        // state, and the editor never runs this path, so the dragging workflow is untouched.
+        for (int i = 0; i < calibrationPins.Length; i++)
+            if (calibrationPins[i] != null) calibrationPins[i].gameObject.SetActive(false);
 
         authoredEyeGroup = authoredGO.transform.Find("Eye") as RectTransform;
         if (authoredEyeGroup == null)
@@ -573,6 +600,7 @@ public class MapView : MonoBehaviour
         authoredPinRoot = null;
         solvedFit = default(MapPinFit);
         areaConfig = null;
+        calibrationPins = null;
 
         contentRoot = null;
         mapSpaceRoot = null;
@@ -747,6 +775,11 @@ public class MapView : MonoBehaviour
         if (!Mathf.Approximately(lastAppliedScale, framingScale))
         {
             lastAppliedScale = framingScale;
+            // The calibration pins ride the same seam as the live markers: MapService re-sizes the
+            // markers through the event below, and the pins - which live under the same scaled
+            // content root - are re-sized here, so the two can never drift apart in size again
+            // (bug 2026-12-10) and a pin keeps its screen size across framings, reveal and zoom.
+            ApplyCalibrationPinSizes();
             if (FramingScaleChanged != null)
                 FramingScaleChanged();
         }
@@ -936,6 +969,31 @@ public class MapView : MonoBehaviour
         if (rect == null) return;
         float compensation = framingScale > 0.0001f ? 1f / framingScale : 1f;
         rect.sizeDelta = viewportUnits * compensation;
+    }
+
+    /// <summary>Sizes the two calibration pins on the authored canvas: the area's STATIC marker
+    /// size, compensated by the framing scale EXACTLY like the live markers through SetMarkerSize.
+    /// The pins live under the same scaled content root as the marker layer, so this is what makes
+    /// a pin and a static-tier icon read at the same on-screen size - and what keeps that size
+    /// constant across the minimap, the big map, the reveal and the player's zoom. Re-run from the
+    /// FramingScaleChanged seam in ApplyFraming, the same way MapService re-sizes the markers.
+    /// (Bug 2026-12-10: the pins used to be written raw at bind time while the markers were
+    /// compensated, so they drew about twice the configured size at the big map's scale.)</summary>
+    private void ApplyCalibrationPinSizes()
+    {
+        if (!authored || calibrationPins == null || calibrationPins.Length == 0) return;
+
+        float staticSize = areaConfig != null ? areaConfig.StaticMarkerSize
+            : (definition != null ? definition.GetMarkerSize(MapMarkerTier.Static) : 34f);
+        float compensation = framingScale > 0.0001f ? 1f / framingScale : 1f;
+        Vector2 size = new Vector2(staticSize, staticSize) * compensation;
+
+        for (int i = 0; i < calibrationPins.Length; i++)
+        {
+            if (calibrationPins[i] == null) continue;
+            RectTransform pinRect = calibrationPins[i].GetComponent<RectTransform>();
+            if (pinRect != null) pinRect.sizeDelta = size;
+        }
     }
 
     /// <summary>The marker's box in viewport units: the tier size on the definition, times that

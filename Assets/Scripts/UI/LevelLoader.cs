@@ -60,6 +60,12 @@ public class LevelLoader : MonoBehaviour
         string sceneName = ResolveSceneName(name);
         if (sceneName == null) return;
 
+        // D-18's static-state rule: new scene -> empty owner set. A paused owner destroyed
+        // mid-load (its pop never runs) would keep the NEXT scene frozen forever, so every load
+        // clears the set and releases the clock with it - here, after the name resolves, so a
+        // refused load leaves the owners alone.
+        TimeEffectsManager.ClearPauseOwners();
+
         StartCoroutine(LoadLevelAndTeleportAsyncCoroutine(sceneName, point, rotation, useAttributeCache));
     }
 
@@ -68,6 +74,12 @@ public class LevelLoader : MonoBehaviour
     {
         string sceneName = ResolveSceneName(name);
         if (sceneName == null) return;
+
+        // D-18's static-state rule: new scene -> empty owner set. A paused owner destroyed
+        // mid-load (its pop never runs) would keep the NEXT scene frozen forever, so every load
+        // clears the set and releases the clock with it - here, after the name resolves, so a
+        // refused load leaves the owners alone.
+        TimeEffectsManager.ClearPauseOwners();
 
         StartCoroutine(LoadLevelAsyncCoroutine(sceneName, onLoaded, useAttributeCache));
     }
