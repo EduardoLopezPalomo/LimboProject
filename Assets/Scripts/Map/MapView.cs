@@ -247,8 +247,15 @@ public class MapView : MonoBehaviour
     /// root is reparented between the masked minimap crop and the full-screen viewport, exactly as
     /// the legacy path reparents its runtime-built root.
     ///
-    /// Returns false - having logged loudly - when the prefab is missing parts or the two-pin fit
-    /// is refused; the caller then falls back to the legacy runtime-built path.
+    /// Returns false - having logged loudly - ONLY when the prefab is missing contract parts
+    /// (BigViewport, MapContent/Art, PinRoot, Markers); the caller then falls back to the legacy
+    /// runtime-built path. A failed solve-time guard or a refused two-pin fit no longer returns
+    /// false: the canvas binds UNCALIBRATED instead - placeholder mode: art, eye group, pan/zoom,
+    /// no markers (HasUsableCalibration is false, so MapService's one visibility seam skips the
+    /// marker pass), and the refusal still logs loudly. 2026-12-10, user report: pressing M in
+    /// Village froze time and hid the HUD but showed no eye and no map - the legacy fallback draws
+    /// into EyeUI_BIG, which sits under the HUD CanvasGroup MapToggle hides while the map is up,
+    /// and its eye node is empty, so a scene whose pins are not set yet drew NOTHING at all.
     /// </summary>
     public bool BuildAuthored(GameObject authoredGO, MapDefinition newDefinition, MapIconCatalog newCatalog)
     {
@@ -302,28 +309,36 @@ public class MapView : MonoBehaviour
 
         // T-069 section 6 solve-time guard: a pin that cannot reach its anchor (missing object,
         // missing MapMarker) must not solve against a stale serialized snapshot. ValidateForSolve
-        // logs the specific problem and carries the stale-position drift warning; here the fit is
-        // refused and the caller falls back, the same way a refused solve below does.
+        // logs the specific problem and carries the stale-position drift warning.
+        //
+        // 2026-12-10: a failed guard or a refused fit no longer bails out to the legacy path - the
+        // canvas binds UNCALIBRATED (placeholder mode: art + eye + pan/zoom, no markers - see the
+        // method doc for why the legacy fallback draws nothing on rolled-out scenes). The loud
+        // error stays: this state is "calibration pending", not normal.
+        bool fitOk = true;
         for (int i = 0; i < pins.Length; i++)
         {
             if (!pins[i].ValidateForSolve())
             {
-                Debug.LogError(name + ": pin " + i + " of the authored canvas '" + authoredGO.name + "' failed the solve-time guard for scene '" + gameObject.scene.name + "'. Falling back to the legacy runtime-built map (T-069 section 6).", this);
-                authoredInstance = null;
-                return false;
+                Debug.LogError(name + ": pin " + i + " of the authored canvas '" + authoredGO.name + "' failed the solve-time guard for scene '" + gameObject.scene.name + "'. Drawing the canvas UNCALIBRATED - art and eye, no markers - until both pins are anchored and dragged onto their landmarks (T-069 section 6).", this);
+                fitOk = false;
+                break;
             }
         }
 
-        solvedFit = MapPinFit.Solve(
-            new MapPinPair(pins[0].SnapshotWorldPosition.x, pins[0].SnapshotWorldPosition.z, pins[0].CanvasPosition.x, pins[0].CanvasPosition.y),
-            new MapPinPair(pins[1].SnapshotWorldPosition.x, pins[1].SnapshotWorldPosition.z, pins[1].CanvasPosition.x, pins[1].CanvasPosition.y),
-            minSep, minS, maxS, -180f, 180f);
-        if (!solvedFit.Success)
+        if (fitOk)
         {
-            Debug.LogError(name + ": refused the two-pin fit for scene '" + gameObject.scene.name + "': " + solvedFit.FailureReason + " Falling back to the legacy runtime-built map (T-069 section 6).", this);
-            authoredInstance = null;
-            return false;
+            solvedFit = MapPinFit.Solve(
+                new MapPinPair(pins[0].SnapshotWorldPosition.x, pins[0].SnapshotWorldPosition.z, pins[0].CanvasPosition.x, pins[0].CanvasPosition.y),
+                new MapPinPair(pins[1].SnapshotWorldPosition.x, pins[1].SnapshotWorldPosition.z, pins[1].CanvasPosition.x, pins[1].CanvasPosition.y),
+                minSep, minS, maxS, -180f, 180f);
+            if (!solvedFit.Success)
+            {
+                Debug.LogError(name + ": refused the two-pin fit for scene '" + gameObject.scene.name + "': " + solvedFit.FailureReason + " Drawing the canvas UNCALIBRATED - art and eye, no markers - until the pins are fixed (T-069 section 6).", this);
+                fitOk = false;
+            }
         }
+        if (!fitOk) solvedFit = default(MapPinFit);
 
         authored = true;
         framing = Framing.Minimap;
@@ -361,9 +376,12 @@ public class MapView : MonoBehaviour
         EnsureMouseDriver();
         EnsureEyeOverlaysDoNotEatRays();
 
-        Debug.Log(name + " bound the authored canvas '" + authoredGO.name + "' for scene '" + gameObject.scene.name + "': scale " + solvedFit.Scale.ToString("E3", System.Globalization.CultureInfo.InvariantCulture) +
-                  " normalised units per metre, rotation " + solvedFit.RotationDegrees.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg, separation " +
-                  solvedFit.WorldSeparationMetres.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m (T-069 step 3, decision C).", this);
+        if (solvedFit.Success)
+            Debug.Log(name + " bound the authored canvas '" + authoredGO.name + "' for scene '" + gameObject.scene.name + "': scale " + solvedFit.Scale.ToString("E3", System.Globalization.CultureInfo.InvariantCulture) +
+                      " normalised units per metre, rotation " + solvedFit.RotationDegrees.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " deg, separation " +
+                      solvedFit.WorldSeparationMetres.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m (T-069 step 3, decision C).", this);
+        else
+            Debug.LogWarning(name + " bound the authored canvas '" + authoredGO.name + "' for scene '" + gameObject.scene.name + "' UNCALIBRATED: drawing art and eye, no markers, whole-art framing. The marker pass reads HasUsableCalibration, which stays false until the two-pin fit succeeds - fix the pins and reload (T-069 section 6).", this);
         return true;
     }
 
@@ -712,7 +730,13 @@ public class MapView : MonoBehaviour
             // divides the cull radius by it.
             // Authored path: the window is a fixed number of ART pixels - crop metres times the
             // solved pixels-per-metre - because the content is authored pixels, not metres.
-            float cropUnits = CropMetres * (authored ? solvedFit.Scale : 1f);
+            // Placeholder mode (authored but no solved fit - pins not yet validated, 2026-12-10):
+            // there is no pixels-per-metre to turn crop metres through, so the window shows the
+            // WHOLE art fitted - a static thumbnail; no player follow, because the marker pass is
+            // off until the fit exists.
+            float cropUnits = authored && !solvedFit.Success
+                ? WholeArtCropUnits(content, window)
+                : CropMetres * (authored ? solvedFit.Scale : 1f);
             framingScale = cropUnits > 0.0001f ? window.x / cropUnits : 1f;
 
             // Centre on the player's point WITH the whole-map placement applied, or turning the map
@@ -749,7 +773,11 @@ public class MapView : MonoBehaviour
             // very same world area as the HUD window, much larger. The reveal (T-074 step 2) will
             // animate this toward the medium crop. Authored content is pixels (crop metres through
             // the solved pixels-per-metre); legacy content is map-space metres (factor 1).
-            float cropUnits = CropMetres * (authored ? solvedFit.Scale : 1f) * revealCropFactor;
+            // Placeholder mode: the WHOLE art fitted (the reveal still animates the zoom-out on
+            // top of it); calibrated mode keeps the player-centred crop above.
+            float cropUnits = (authored && !solvedFit.Success
+                ? WholeArtCropUnits(content, window)
+                : CropMetres * (authored ? solvedFit.Scale : 1f)) * revealCropFactor;
             float cropScale = cropUnits > 0.0001f ? window.x / cropUnits : 1f;
             framingScale = cropScale * bigMapZoom;
 
@@ -783,6 +811,16 @@ public class MapView : MonoBehaviour
             if (FramingScaleChanged != null)
                 FramingScaleChanged();
         }
+    }
+
+    /// <summary>The content width that fits the WHOLE art box inside the window on the tighter
+    /// axis: framingScale = window.x / cropUnits must be <= both window.x/content.x and
+    /// window.y/content.y, so cropUnits = max(content.x, content.y * window.x / window.y).
+    /// Placeholder mode only (authored canvas, no solved fit - 2026-12-10).</summary>
+    private static float WholeArtCropUnits(Vector2 content, Vector2 window)
+    {
+        if (content.x <= 0.0001f || content.y <= 0.0001f || window.y <= 0.0001f) return 1f;
+        return Mathf.Max(content.x, content.y * (window.x / window.y));
     }
 
     /// <summary>Pan and zoom touch the framing transform only, never a marker's map-space

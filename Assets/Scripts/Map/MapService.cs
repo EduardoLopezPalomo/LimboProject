@@ -396,7 +396,14 @@ public class MapService : MonoBehaviour
             }
             else
             {
-                if (authoredGO != null) Destroy(authoredGO);
+                // 2026-12-10 rollout audit: only a RUNTIME-instantiated canvas is destroyed on a
+                // refused bind. The binder's in-scene instance (decision A) is a scene object its own
+                // tooltip promises is "never destroyed by the runtime" - destroying it here made every
+                // refused bind (e.g. pins not anchored yet, the rollout transition state) tear the
+                // placed canvas out of the play scene and orphan MapToggle's bigEye/bigRoot references
+                // into destroyed objects. The instance stays, inert (ApplyFraming keeps its canvas off),
+                // and the legacy map below draws instead.
+                if (authoredGO != null && !ReferenceEquals(authoredGO, binder.WorldMapInstance)) Destroy(authoredGO);
                 view.Build(definition, binder.IconCatalog);
             }
 
@@ -405,9 +412,11 @@ public class MapService : MonoBehaviour
         }
         else if (binder != null && binder.HasAuthoredWorldMap)
         {
-            // No view to bind onto: do not leave an orphan canvas in the scene.
+            // No view to bind onto: do not leave a RUNTIME-instantiated orphan canvas in the scene.
+            // The binder's in-scene instance (decision A) is never destroyed here - same contract as
+            // the refused-bind path above; it stays in the scene, inert, until a view can bind it.
             GameObject orphan = binder.InstantiateWorldMap();
-            if (orphan != null) Destroy(orphan);
+            if (orphan != null && !ReferenceEquals(orphan, binder.WorldMapInstance)) Destroy(orphan);
         }
 
         if (!definition.HasCalibration)

@@ -61,6 +61,9 @@ public class UiCursorController : MonoBehaviour
         public const string DeathMenu = "DeathMenu";
         public const string Dialogue = "Dialogue";
         public const string BigMap = "BigMap";
+        /// <summary>The teleport confirmation popup (PopUpUI, which registers itself in OnEnable -
+        /// 2026-12-10: it shipped dead to the mouse because it was never a registered panel).</summary>
+        public const string TeleportPopup = "TeleportPopup";
     }
 
     private struct PanelEntry
