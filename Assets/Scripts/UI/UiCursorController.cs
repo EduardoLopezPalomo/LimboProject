@@ -64,6 +64,9 @@ public class UiCursorController : MonoBehaviour
         /// <summary>The teleport confirmation popup (PopUpUI, which registers itself in OnEnable -
         /// 2026-12-10: it shipped dead to the mouse because it was never a registered panel).</summary>
         public const string TeleportPopup = "TeleportPopup";
+        /// <summary>The tutorial modal panels (TutorialTrigger registers the four TutorialPanels when
+        /// a zone opens - T-077: frozen confirm-to-read, mouse-clickable like the teleport popup).</summary>
+        public const string Tutorial = "Tutorial";
     }
 
     private struct PanelEntry
@@ -104,6 +107,21 @@ public class UiCursorController : MonoBehaviour
             if (panels[i].holder == holder && panels[i].panel == panel) return;
 
         panels.Add(new PanelEntry { holder = holder, panel = panel });
+    }
+
+    /// <summary>
+    /// Removes a (holder, panel) entry - the mirror of RegisterPanel. Added for T-077: the
+    /// tutorial modal registers its panels only while the freeze is up, because the authority
+    /// shows the cursor for ANY registered panel that is activeInHierarchy, and the tutorial's
+    /// passive re-entry mode keeps the panels visible without the modal - there the cursor must
+    /// stay gameplay-locked. Idempotent: an absent entry is a no-op.
+    /// </summary>
+    public void UnregisterPanel(string holder, GameObject panel)
+    {
+        for (int i = panels.Count - 1; i >= 0; i--)
+        {
+            if (panels[i].holder == holder && panels[i].panel == panel) panels.RemoveAt(i);
+        }
     }
 
     private void OnEnable()

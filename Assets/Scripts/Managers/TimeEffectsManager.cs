@@ -28,7 +28,11 @@ public static class TimeEffectsManager
         DeathMenu,
         /// <summary>The teleport confirmation popup: pushed by TeleportScript on the trigger,
         /// popped by PopUpUI.Confirm / Cancel.</summary>
-        TeleportPopup
+        TeleportPopup,
+        /// <summary>A tutorial modal (TutorialTrigger): pushed when a tutorial zone opens its
+        /// frozen confirm-to-read panels, popped when the player confirms the last step
+        /// (Enter / the panel's confirm button). T-077, design request 2026-12-10.</summary>
+        Tutorial
     }
 
     private static readonly HashSet<PauseOwner> pauseOwners = new HashSet<PauseOwner>();
