@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Cinemachine;
 using Unity.Behavior;
@@ -55,7 +56,18 @@ public class PlayerWeaponDamage : MonoBehaviour
     /// Typically applies debuff or damage reduction.
     /// </summary>
     public GameplayEffect CounterEffect;
-    
+
+    /// <summary>
+    /// T-078 round 7: the dodge window - the TAIL of the enemy's counter attack the player gets
+    /// control for. The knockback lock releases at (counterAttackDuration - counterDodgeWindow) after
+    /// the counter, and the guard chip resolves at the END of the enemy's duration, skipped if the
+    /// player is invincible then - so a roll inside the window dodges the blade AND the chip. W=0 is
+    /// the full lockout through the whole attack (the old brutal counter) - the counter stays brutal
+    /// unless the design team widens the window. Sensible range 0.3-0.6.
+    /// </summary>
+    [Tooltip("The tail of the enemy counter attack you get control for: the lock releases (counterAttackDuration - this) after the counter and the guard chip resolves at the attack's end - a timely roll dodges both.")]
+    public float counterDodgeWindow = 0.2f;
+
     /// <summary>
     /// GameObject that owns this weapon damage component.
     /// Used for reference and finding related components.
@@ -263,7 +275,7 @@ public class PlayerWeaponDamage : MonoBehaviour
         // remaining enemy in the same step. It can still be damaged, it just cannot offer a counter.
         if (agent != null && rotateAlongPlayer != null && CanCounter(rotateAlongPlayer, agent, counterState))
         {
-            Counter(other, agent);
+            Counter(other, agent, counterState);
             return;
         }
         else if (agent == null || rotateAlongPlayer == null)
@@ -331,10 +343,15 @@ public class PlayerWeaponDamage : MonoBehaviour
     }
 
     /// <summary>
-    /// The enemy caught the player mid-swing: tell the AI, hand the player its counter effect and
-    /// play the counter feedback through the shared resolver.
+    /// The enemy caught the player mid-swing. T-078 round 4 (option 1 - last-moment release, the
+    /// design settled on after play-test): the enemy commits INSTANTLY (blackboard write) and the
+    /// knockback plays as shipped - the player IS staggered and the HitShield clip locks input. The
+    /// change is the unlock: CounterInputRelease frees the input (the countered enemy's declared
+    /// counter attack duration (CounterAttackProfile.counterAttackDuration) minus
+    /// counterDodgeWindow after the counter - the design team tunes that window; a wide window releases
+    /// before the blade - and the guard chip resolves at the END of the enemy's duration, skipped if invincible.
     /// </summary>
-    private void Counter(Collider other, BehaviorGraphAgent agent)
+    private void Counter(Collider other, BehaviorGraphAgent agent, EnemyCounterAttackState counterState)
     {
         EnemyCounter.Invoke();
         agent.BlackboardReference.SetVariableValue("AttackingState", AttackingState.CounterAttack);
@@ -346,6 +363,70 @@ public class PlayerWeaponDamage : MonoBehaviour
         {
             vfx.SpawnVFX(VFXType.Counter);
             sfx.SpawnSFX(SFXType.Counter);
+        }
+
+        float duration = counterState != null ? counterState.CounterAttackDuration : 0f;
+        StartCoroutine(CounterInputRelease(duration));
+        StartCoroutine(ApplyCounterChip(duration));
+    }
+
+    /// <summary>
+    /// T-078 round 4: the HitShield knockback clip locks ALL player input (~1.29 s: DisableInput@0,
+    /// EnableInput@end, 1.5x speed) - that lock is what made the counter undodgeable. This releases
+    /// it EARLY: the countered enemy's counter attack duration (CounterAttackProfile) minus counterDodgeWindow -
+    /// the dodge window is the tail of the attack the player gets control for. Targeted: only the
+    /// UiOrCutscene holder the clip DisableInput took is dropped, so a Death lock survives. The
+    /// EnableInput event inside the clip fires later and re-runs the same calls, harmlessly. The
+    /// 0.1 s floor lets the DisableInput event land first - releasing before the lock exists would
+    /// do nothing.
+    /// </summary>
+    private IEnumerator CounterInputRelease(float duration)
+    {
+        float releaseAt = Mathf.Max(0.1f, duration - counterDodgeWindow);
+        yield return new WaitForSeconds(releaseAt);
+
+        if (owner == null)
+        {
+            yield break;
+        }
+
+        InputController input = owner.GetComponent<InputController>();
+        if (input == null)
+        {
+            Debug.LogError(DamageResolver.Label(gameObject) + " cannot release the counter input lock: " +
+                "the owner has no InputController, so the HitShield clip DisableInput stays in effect " +
+                "until the clip ends.");
+            yield break;
+        }
+
+        input.ReleaseInputLock(InputController.LockOwner.UiOrCutscene);
+        if (input.playerInput != null)
+        {
+            input.playerInput.ActivateInput();
+        }
+    }
+
+    /// <summary>
+    /// T-078 round 7: the guard chip (CounterEffect + rumble) resolves at the END of the countered
+    /// enemy's counter-attack duration and is skipped entirely if the player is invincible at that
+    /// moment - the hit-ordering rule applied to the counter. A player who rolled inside the dodge
+    /// window to avoid the blade is mid-dash here and eats no chip either. Scaled time, like the
+    /// dash i-frames, so parry slow-motion stretches both together.
+    /// </summary>
+    private IEnumerator ApplyCounterChip(float duration)
+    {
+        if (duration > 0f)
+        {
+            yield return new WaitForSeconds(duration);
+        }
+
+        if (owner != null)
+        {
+            MakeInvincible invincible = owner.GetComponent<MakeInvincible>();
+            if (invincible != null && invincible.IsInvincible())
+            {
+                yield break;
+            }
         }
 
         // The counter debuff lands on the attacking player, so the resolver is pointed at the owner.

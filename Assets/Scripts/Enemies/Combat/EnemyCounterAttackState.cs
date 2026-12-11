@@ -36,6 +36,9 @@ public class EnemyCounterAttackState : MonoBehaviour
     /// <summary>False when this enemy has no profile and therefore cannot counter at all.</summary>
     public bool HasProfile { get { return profile != null; } }
 
+    /// <summary>T-078: this enemy's entire counter-attack dangerous window (profile data); 0 if no profile.</summary>
+    public float CounterAttackDuration { get { return profile != null ? profile.CounterAttackDuration : 0f; } }
+
     /// <summary>The live chance raised to whole percent, for logs and debug HUDs.</summary>
     public int CurrentChancePercent { get { return Mathf.RoundToInt(currentChance * 100f); } }
 

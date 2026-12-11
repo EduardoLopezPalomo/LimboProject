@@ -26,6 +26,11 @@ public class KnockBack : MonoBehaviour
         if (!CanKnockBack) return;
         NotMove = false;
         animator.SetTrigger("KnockBack");
+        // T-078: the clip locks ALL player input for ~1.29 s (DisableInput@0, EnableInput@end,
+        // 1.5x speed). The stagger IS the intended punishment - the counter stays dodgeable because
+        // PlayerWeaponDamage.CounterInputRelease releases this lock EARLY (the countered enemy
+        // profile counterAttackDuration -
+        // counterDodgeWindow after the counter). If you touch this trigger, keep that release alive.
         if (abilityHolder.HasAbility(AbilityIds.LightAttack))
         {
             abilityHolder.CancelAbility(AbilityIds.LightAttack);

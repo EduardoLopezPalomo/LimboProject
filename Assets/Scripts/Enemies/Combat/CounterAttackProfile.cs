@@ -40,6 +40,14 @@ public class CounterAttackProfile : ScriptableObject
              "takes 4 seconds). 0 = never decays.")]
     [SerializeField] private float decayRate = 0f;
 
+    [Header("Counter attack (T-078)")]
+    [Tooltip("The ENTIRE dangerous window of this enemy's counter-attack: from its commit until the " +
+             "blade stops threatening (wind-up + active hit). Measured from the counter animation " +
+             "(barbarian lunge: hitbox on at 0.3 s, off at 0.667 s, rounded up to 0.7). The player's " +
+             "knockback lock is released this minus the counter dodge window - the window is the tail " +
+             "of the attack the player gets control for.")]
+    [SerializeField] private float counterAttackDuration = 0.7f;
+
     /// <summary>Chance the enemy starts with, and the value it returns to after a counter lands.</summary>
     public float BaseChance { get { return baseChance; } }
 
@@ -54,6 +62,9 @@ public class CounterAttackProfile : ScriptableObject
 
     /// <summary>Fall-back speed, in chance per second.</summary>
     public float DecayRate { get { return decayRate; } }
+
+    /// <summary>T-078: the entire dangerous window of this enemy's counter-attack (commit until the blade stops threatening); profile data.</summary>
+    public float CounterAttackDuration { get { return counterAttackDuration; } }
 
     /// <summary>True when neither escalation nor decay can ever move the value: a flat profile.</summary>
     public bool IsFlat { get { return bonusPerHit <= 0f && decayRate <= 0f; } }
@@ -72,5 +83,6 @@ public class CounterAttackProfile : ScriptableObject
         bonusPerHit = Mathf.Max(0f, bonusPerHit);
         idleTimeout = Mathf.Max(0f, idleTimeout);
         decayRate = Mathf.Max(0f, decayRate);
+        counterAttackDuration = Mathf.Max(0f, counterAttackDuration);
     }
 }
