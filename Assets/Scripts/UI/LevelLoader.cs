@@ -168,6 +168,13 @@ public class LevelLoader : MonoBehaviour
 
     IEnumerator LoadLevelAsyncCoroutine(string levelName, System.Action onLoaded, bool useAttributeCache)
     {
+        // The player is re-instantiated with the new scene and its PlayerInput re-pairs from
+        // scratch, so remember the scheme the old player was on and re-apply it after the load
+        // (T-080: a gamepad player came back showing keyboard icons until the first button
+        // press auto-switched the scheme back). Captured before DeactivateInput - deactivation
+        // keeps the scheme, but capturing first keeps the intent obvious.
+        string controlSchemeBeforeLoad = GetPlayerInput()?.currentControlScheme;
+
         animator.SetTrigger("StartLoading");
         GetPlayerInput()?.DeactivateInput();
         if (useAttributeCache) SavePlayerGASState();
@@ -187,6 +194,7 @@ public class LevelLoader : MonoBehaviour
         if (useAttributeCache) RestorePlayerGASState();
         onLoaded?.Invoke();
         GetPlayerInput()?.ActivateInput();
+        RestoreControlScheme(GetPlayerInput(), controlSchemeBeforeLoad);
 
         if ("FirstForest" == levelName)
         {
@@ -198,6 +206,10 @@ public class LevelLoader : MonoBehaviour
 
     IEnumerator LoadLevelAndTeleportAsyncCoroutine(string levelName, Vector3 point, Quaternion rotation, bool useAttributeCache)
     {
+        // See LoadLevelAsyncCoroutine: the scheme the old player was on is remembered across
+        // the load and re-applied once input is live again (T-080).
+        string controlSchemeBeforeLoad = GetPlayerInput()?.currentControlScheme;
+
         animator.SetTrigger("StartLoading");
         GetPlayerInput()?.DeactivateInput();
         if (useAttributeCache) SavePlayerGASState();
@@ -217,5 +229,50 @@ public class LevelLoader : MonoBehaviour
         animator.SetTrigger("EndLoading");
         if (useAttributeCache) RestorePlayerGASState();
         GetPlayerInput()?.ActivateInput();
+        RestoreControlScheme(GetPlayerInput(), controlSchemeBeforeLoad);
+    }
+
+    // Re-applies the control scheme the player was on before a scene load (T-080).
+    //
+    // Why this exists: the Player prefab leaves defaultControlScheme empty, so every fresh
+    // PlayerInput picks its scheme in AssignUserAndDevices -> FindControlSchemeForDevices,
+    // which scores KeyboardMouse (two mandatory requirements: keyboard + mouse) above Gamepad
+    // (three optional requirements). With a keyboard plugged in - always - a gamepad player
+    // came back from a scene change on KeyboardMouse: keyboard icons in the HUD, and gamepad
+    // bindings inactive until the first button press tripped the auto-switch.
+    //
+    // The switch is only made when at least one connected device supports the remembered
+    // scheme: SwitchCurrentControlScheme with no matching device would unpair the keyboard
+    // and mouse and activate the scheme device-less, stranding input until the next key
+    // press re-pairs. With nothing supporting it (gamepad unplugged mid-load, or the name
+    // gone from the asset), the fresh pairing is kept and the reason is logged.
+    private static void RestoreControlScheme(PlayerInput playerInput, string scheme)
+    {
+        if (playerInput == null || string.IsNullOrEmpty(scheme)) return;
+        if (scheme == playerInput.currentControlScheme) return; // the fresh pairing already agrees
+
+        InputControlScheme? remembered = null;
+        if (playerInput.actions != null)
+            remembered = playerInput.actions.FindControlScheme(scheme);
+        if (remembered == null)
+        {
+            Debug.LogWarning($"LevelLoader: control scheme '{scheme}' remembered across the scene load is not in the player's action asset - keeping '{playerInput.currentControlScheme}'.");
+            return;
+        }
+
+        var supportingDevices = new List<InputDevice>();
+        foreach (InputDevice device in InputSystem.devices)
+        {
+            if (remembered.Value.SupportsDevice(device))
+                supportingDevices.Add(device);
+        }
+
+        if (supportingDevices.Count == 0)
+        {
+            Debug.LogWarning($"LevelLoader: no connected device supports the control scheme '{scheme}' remembered across the scene load - keeping '{playerInput.currentControlScheme}'.");
+            return;
+        }
+
+        playerInput.SwitchCurrentControlScheme(scheme, supportingDevices.ToArray());
     }
 }

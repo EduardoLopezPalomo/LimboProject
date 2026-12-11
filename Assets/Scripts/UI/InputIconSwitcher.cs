@@ -51,7 +51,10 @@ public class InputIconSwitcher : MonoBehaviour
     {
         if (input == null) return;
 
-        bool isGamepad = input.currentControlScheme.Contains("Gamepad");
+        // currentControlScheme is null while the player's InputUser has no paired devices -
+        // the state a freshly instantiated PlayerInput is in during a scene load, before its
+        // OnEnable has paired anything. Treat that as "not gamepad" instead of throwing (T-080).
+        bool isGamepad = input.currentControlScheme != null && input.currentControlScheme.Contains("Gamepad");
         List<Sprite> spritesToUse = isGamepad ? gamepadSprites : keyboardSprites;
 
         for (int i = 0; i < images.Count; i++)
