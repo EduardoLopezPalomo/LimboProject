@@ -84,17 +84,24 @@ public class NPCGraphBridge : MonoBehaviour
             return;
         }
 
-        agent.BlackboardReference.SetVariableValue("NPCState", phaseState);
-
-        // T-057 E2: while a conversation is open the graph is parked in Talking and the state it came
-        // from is held in stateBeforeDialogue. A phase change is the truth for the new phase, so the
-        // parked value has to follow it - otherwise closing the conversation rolled the NPC back to the
-        // previous phase's state and left it there until the next change. Measured before the fix:
-        // saved Working, phase forced to Night mid-conversation, restore put the NPC back to Working.
+        // T-057 wave 2 (2026-12-11): the blackboard write used to run even while a conversation was
+        // open. That pulled the NPC out of NPCState.Talking mid-sentence and straight back to its
+        // routine - the reported "the NPC moves while the dialogue is still up" - and DayNight makes
+        // it frequent: the GlobalManager runs a 360 s cycle, so a phase boundary lands inside any
+        // conversation long enough to read. While parked, a phase change only moves the value the
+        // conversation restores on close; the blackboard stays at Talking until HandleEndDialogue.
         if (inDialogue)
         {
+            // T-057 E2: a phase change is the truth for the new phase, so the parked value has to
+            // follow it - otherwise closing the conversation rolled the NPC back to the previous
+            // phase's state and left it there until the next change. Measured before the fix:
+            // saved Working, phase forced to Night mid-conversation, restore put the NPC back to
+            // Working.
             stateBeforeDialogue = phaseState;
+            return;
         }
+
+        agent.BlackboardReference.SetVariableValue("NPCState", phaseState);
     }
 
     public void SetTalking(DialogueInitData data)

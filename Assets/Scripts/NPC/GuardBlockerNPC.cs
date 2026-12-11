@@ -124,7 +124,15 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
                 return;
             }
 
-            data.npcId = "guard_despedida";
+            // T-057 wave 2 (2026-12-11): the farewell used to be raised under the hardcoded id
+            // "guard_despedida". NPCGraphBridge addresses a conversation by DialogueNPC.NpcId and
+            // ignores anything that does not match, so the released guard was never parked in
+            // NPCState.Talking and kept walking his route while the farewell played - the second
+            // dialogue he shows, the blocking one first. Raise it as the guard himself: the bridge
+            // parks him for the duration and HandleEndDialogue matches too, so the restore is
+            // symmetric. The fallback keeps the old unaddressed id for a guard with no DialogueNPC,
+            // which the bridge ignores either way.
+            data.npcId = dialogueNPC != null ? dialogueNPC.NpcId : "guard_despedida";
             data.characterName = farewellName;
             data.voice = farewellVoice;
             data.portrait = farewellPortrait;
