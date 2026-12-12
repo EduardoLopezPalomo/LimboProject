@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using StarterAssets;
 
 /// <summary>
@@ -81,6 +82,13 @@ public class UiCursorController : MonoBehaviour
     // lets Update poll every frame for free: a write happens only when the screen state flips.
     private bool applied;
     private bool cursorShown;
+
+    // T-085: the residual-look zero rides the PANEL transition, not the cursor transition, so a
+    // gamepad screen-open (cursor deliberately hidden) still zeroes it; the scheme lookup is cached
+    // like the inputs lookup below.
+    private bool panelUpLast;
+    private PlayerInput playerInput;
+    private bool playerInputLookupAttempted;
 
     private StarterAssetsInputs playerInputs;
     private bool inputsLookupAttempted;
@@ -164,10 +172,19 @@ public class UiCursorController : MonoBehaviour
 
     private void ApplyFromPanels(bool force)
     {
-        bool want = AnyPanelActive();
+        bool panelUp = AnyPanelActive();
+
+        // T-085 (design feedback 12/12/2026): with a gamepad as the ACTIVE scheme the player never
+        // touches the mouse, so opening a screen must NOT raise the cursor. The scheme auto-switches
+        // on device use (T-080), so a gamepad player who reaches for the mouse flips the scheme and
+        // the cursor appears on the next poll - the write guard below only fires on a flip. The
+        // residual-look zero stays on the PANEL transition (D-12 Q1), scheme-independent.
+        bool want = panelUp && !IsGamepadScheme();
+        if (panelUp && !panelUpLast) ZeroResidualLook();
+        panelUpLast = panelUp;
+
         if (applied && !force && want == cursorShown) return;
 
-        bool wasShown = cursorShown;
         cursorShown = want;
         applied = true;
 
@@ -177,11 +194,24 @@ public class UiCursorController : MonoBehaviour
         // INVISIBLE cursor with any menu open - worse than either intended state.
         Cursor.visible = want;
         Cursor.lockState = want ? CursorLockMode.None : CursorLockMode.Locked;
+    }
 
-        // Zero the residual look only on the TRANSITION into a UI-open state: holding it at zero
-        // every frame would fight a gamepad stick the moment a menu closes, and one zero at open is
-        // all the D-12 symptom needs (the UI map switch stops new look values while the menu is up).
-        if (want && !wasShown) ZeroResidualLook();
+    /// <summary>
+    /// True when the active control scheme is a gamepad scheme - InputIconSwitcher's test (the
+    /// scheme name contains "Gamepad"). A null scheme (a fresh player mid scene-load, T-080) reads
+    /// as NOT gamepad, which keeps the old show-the-cursor behaviour for at most a frame.
+    /// </summary>
+    private bool IsGamepadScheme()
+    {
+        if (playerInput == null && !playerInputLookupAttempted)
+        {
+            playerInputLookupAttempted = true;
+            playerInput = GetComponent<PlayerInput>();
+            if (playerInput == null) playerInput = FindFirstObjectByType<PlayerInput>(FindObjectsInactive.Include);
+        }
+        return playerInput != null
+            && playerInput.currentControlScheme != null
+            && playerInput.currentControlScheme.Contains("Gamepad");
     }
 
     private bool AnyPanelActive()
