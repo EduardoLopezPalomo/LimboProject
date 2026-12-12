@@ -17,6 +17,9 @@ public enum VFXType
     Slash7,
     Slash8,
     GroundImpact,
+    // Appended last on purpose: VFXDefinition assets serialize `type` as this integer, so
+    // inserting anywhere but the end would silently re-map every existing definition.
+    Stun,
 }
 
 [CreateAssetMenu(fileName = "VFX", menuName = "VFX/VFX Definition")]
