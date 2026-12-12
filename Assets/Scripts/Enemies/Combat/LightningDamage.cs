@@ -88,17 +88,25 @@ public class LightningDamage : MonoBehaviour, IHasInstigator
     {
         if (isUnusable) return;
 
-        if (!other.gameObject.CompareTag(ObjectToDamage)) return;
+        // T-087 round 2: the tag lives on the character ROOT, but the collider touched first is
+        // often a CHILD - the player's fork is a small Untagged box in front of the hand, and an
+        // arrow hitting it used to die right here without the root's tagged collider ever being
+        // consulted ("some arrows do no damage" even on open ground). Resolve through the root so
+        // a hit on the weapon still counts as a hit on the character.
+        GameObject target = null;
+        if (other.CompareTag(ObjectToDamage)) target = other.gameObject;
+        else if (other.transform.root.CompareTag(ObjectToDamage)) target = other.transform.root.gameObject;
+        if (target == null) return;
 
-        MakeInvincible invincible = other.gameObject.GetComponent<MakeInvincible>();
+        MakeInvincible invincible = target.GetComponent<MakeInvincible>();
         if (invincible != null && invincible.IsInvincible()) return;
 
-        DefenseState defense = other.gameObject.GetComponent<DefenseState>();
-        if (defense == null) defense = other.gameObject.GetComponentInParent<DefenseState>();
+        DefenseState defense = target.GetComponent<DefenseState>();
+        if (defense == null) defense = target.GetComponentInParent<DefenseState>();
 
         if (defense == null)
         {
-            Debug.LogError(DamageResolver.Label(gameObject) + $"'{other.gameObject.name}' is tagged " +
+            Debug.LogError(DamageResolver.Label(gameObject) + $"'{target.name}' is tagged " +
                 $"'{ObjectToDamage}' but carries no DefenseState, so the hit cannot be evaluated. " +
                 "The hit is being DROPPED.");
             return;
@@ -115,7 +123,7 @@ public class LightningDamage : MonoBehaviour, IHasInstigator
                 DamageResolver.ApplySingle(new DamageResolver.SingleHit
                 {
                     Attacker = gameObject,
-                    Target = other.gameObject,
+                    Target = target,
                     Effect = BlockedEffect,
                     Shake = CameraShakeData,
                     ImpulseSource = impulseSource,
@@ -126,7 +134,7 @@ public class LightningDamage : MonoBehaviour, IHasInstigator
                 DamageResolver.ApplySingle(new DamageResolver.SingleHit
                 {
                     Attacker = gameObject,
-                    Target = other.gameObject,
+                    Target = target,
                     Effect = DamageEffect,
                     Shake = CameraShakeData,
                     ImpulseSource = impulseSource,
