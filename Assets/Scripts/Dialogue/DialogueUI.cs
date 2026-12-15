@@ -17,6 +17,7 @@ public struct DialogueInitData
     public VoiceType voice;
     public NpcPortrait portrait;
     public PlayerInput input;
+    public VoiceProfile voiceProfile;
 }
 
 public class DialogueUI : MonoBehaviour
@@ -44,6 +45,8 @@ public class DialogueUI : MonoBehaviour
     [Header("Voz")]
     [SerializeField] private AudioSource voiceSource;
     [SerializeField] private SFXDefinition genericBlip;
+
+    private VoiceProfile currentProfile;
 
     private DialogueSFXMode mode = DialogueSFXMode.Generic;
     private IDialogueVoice genericVoice;
@@ -156,6 +159,7 @@ public class DialogueUI : MonoBehaviour
     private void DialogueInit(DialogueInitData data)
     {
         InDialogue = true;
+        currentProfile = data.voiceProfile;
         ShowDialogue(data.lines, data.npcId, data.characterName, data.voice, data.portrait, data.input);
     }
 
@@ -216,8 +220,15 @@ public class DialogueUI : MonoBehaviour
     {
         genericVoice ??= new GenericTypeWriterVoice(voiceSource, genericBlip, 2);
 
-        // Reversed and Gibberish come in the next steps; until then everything except Off uses the typewriter.
-        return mode == DialogueSFXMode.Off ? null : genericVoice;
+        switch (mode)
+        {
+            case DialogueSFXMode.Gibberish:
+                return currentProfile != null ? new GibberishVoice(voiceSource, currentProfile) : genericVoice;
+            case DialogueSFXMode.Off:
+                return null;
+            default:
+                return genericVoice;
+        }
     }
 
     private SFXDefinition GetClipForVoice()
