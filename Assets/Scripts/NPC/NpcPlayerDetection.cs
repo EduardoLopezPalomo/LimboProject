@@ -114,6 +114,7 @@ public class NpcPlayerDetection : MonoBehaviour, IConversation
         data.characterName = dialogueNPC.NpcName;
         data.voice = dialogueNPC.NpcVoice;
         data.portrait = dialogueNPC.Portrait;
+        data.voiceProfile = dialogueNPC.Voice;
         data.input = playerInput;
 
         IConversation.RaiseDialogueInit(data);

@@ -56,6 +56,7 @@ public class BossConversation : MonoBehaviour, IConversation
             data.characterName = dataIntro.NpcName;
             data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;
 
             IConversation.RaiseDialogueInit(data);
@@ -93,6 +94,7 @@ public class BossConversation : MonoBehaviour, IConversation
             data.characterName = dataBeaten.NpcName;
             data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;
 
             IConversation.RaiseDialogueInit(data);

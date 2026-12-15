@@ -112,6 +112,7 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             data.characterName = dialogueNPC.NpcName;
             data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
         }
         else // solo llega aquí si vanishOnRelease = false
         {
@@ -136,6 +137,7 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             data.characterName = farewellName;
             data.voice = farewellVoice;
             data.portrait = farewellPortrait;
+            data.voiceProfile = dialogueNPC != null ? dialogueNPC.Voice : null;
         }
 
 

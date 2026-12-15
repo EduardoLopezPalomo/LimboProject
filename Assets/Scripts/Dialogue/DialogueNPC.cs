@@ -15,7 +15,7 @@ public class DialogueNPC : MonoBehaviour
     public string NpcName => dialogueData.NpcName;
     public VoiceType NpcVoice => dialogueData.voiceType;
     public NpcPortrait Portrait => dialogueData.portrait;
-
+    public VoiceProfile Voice => dialogueData != null ? dialogueData.voiceProfile : null;
     private MapMarker mapMarker;
 
     private void Awake()

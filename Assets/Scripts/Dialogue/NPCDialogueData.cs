@@ -20,6 +20,9 @@ public class NPCDialogueData : ScriptableObject
     [FormerlySerializedAs("retrato")]
     public NpcPortrait portrait;
 
+    [Header("Voz")]
+    public VoiceProfile voiceProfile;
+
     [Header("Dia")]
     [TextArea] public List<string> dayGreeting;   
 
