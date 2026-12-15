@@ -41,6 +41,14 @@ public class DialogueUI : MonoBehaviour
     [FormerlySerializedAs("sfxHablaMonstruo")]
     [SerializeField] private List<SFXDefinition> monsterTalkSfx;
 
+    [Header("Voz")]
+    [SerializeField] private AudioSource voiceSource;
+    [SerializeField] private SFXDefinition genericBlip;
+
+    private DialogueSFXMode mode = DialogueSFXMode.Generic;
+    private IDialogueVoice genericVoice;
+    private IDialogueVoice activeVoice;
+
     private string currentNpcId;
     private VoiceType currentVoice;
     private Queue<string> lineQueue = new Queue<string>();
@@ -48,8 +56,6 @@ public class DialogueUI : MonoBehaviour
     private Coroutine typewriterCoroutine;
     private bool isTyping = false;
     private string currentLine = "";
-    private AudioClip LastClip;
-    private AudioSource LastAudioSource;
 
     private bool InDialogue = false;
 
@@ -64,16 +70,20 @@ public class DialogueUI : MonoBehaviour
         IConversation.OnDialogueInit += DialogueInit;
         RegisterWithCursorAuthority();
         EnsureClickAdvance();
+        SoundMixerManager.OnDialogueSFXModeChanged += HandleSFXModeChanged;
+        SoundMixerManager mixer = SoundMixerManager.instance;
+        if (mixer != null) mode = mixer.GetDialogueSFXMode();
     }
 
     private void OnDisable()
     {
         IConversation.OnDialogueInit -= DialogueInit;
+        SoundMixerManager.OnDialogueSFXModeChanged -= HandleSFXModeChanged;
     }
 
     private void Update()
     {
-        avatar.SetTalking(LastAudioSource != null && LastAudioSource.isPlaying);
+        avatar.SetTalking(isTyping);
         if (!InDialogue || currentPlayerInput == null) return;
 
         InputAction interactAction = interactActionCache.Get(currentPlayerInput);
@@ -91,6 +101,11 @@ public class DialogueUI : MonoBehaviour
 
         if (isTyping) CompleteLineInstantly();
         else ShowNextLine();
+    }
+
+    private void HandleSFXModeChanged(DialogueSFXMode newMode)
+    {
+        mode = newMode;
     }
 
     /// <summary>
@@ -181,23 +196,28 @@ public class DialogueUI : MonoBehaviour
     {
         isTyping = true;
         dialogueText.text = "";
-        
-        
 
-        SFXDefinition voiceClip = GetClipForVoice();
-        if (voiceClip != null)
-        {
-            LastAudioSource = SoundFXManager.instance.PlaySoundRandomPitch(voiceClip.sfx, transform, voiceClip.volume , voiceClip.minPitch, voiceClip.maxPitch);
-            LastClip = voiceClip.sfx;
-        }
+        activeVoice = ResolveVoice();
+        activeVoice?.Stop();
+        activeVoice?.StartLine(line, null);
+        float delay = activeVoice != null ? activeVoice.GetCharDelay(line, typewriterDelay) : typewriterDelay;
 
-        foreach (char ch in line)
+        for (int i = 0; i < line.Length; i++)
         {
-            dialogueText.text += ch;
-            yield return new WaitForSeconds(typewriterDelay);
+            dialogueText.text += line[i];
+            activeVoice?.OnCharTyped(line[i], i);
+            yield return new WaitForSeconds(delay);
         }
 
         isTyping = false;
+    }
+
+    private IDialogueVoice ResolveVoice()
+    {
+        genericVoice ??= new GenericTypeWriterVoice(voiceSource, genericBlip, 2);
+
+        // Reversed and Gibberish come in the next steps; until then everything except Off uses the typewriter.
+        return mode == DialogueSFXMode.Off ? null : genericVoice;
     }
 
     private SFXDefinition GetClipForVoice()
@@ -220,11 +240,7 @@ public class DialogueUI : MonoBehaviour
         if (typewriterCoroutine != null)
             StopCoroutine(typewriterCoroutine);
         
-        if(LastClip != null && LastAudioSource != null)
-        {
-            SoundFXManager.instance.StopSound(LastClip, LastAudioSource);
-        }
-
+        activeVoice?.Stop();
         dialogueText.text = currentLine;
         isTyping = false;
     }
@@ -233,13 +249,7 @@ public class DialogueUI : MonoBehaviour
     {
         dialoguePanel.SetActive(false);
         
-        if(LastClip != null && LastAudioSource != null)
-        {
-            SoundFXManager.instance.StopSound(LastClip, LastAudioSource);
-        }
-        
-        LastClip = null;
-        LastAudioSource = null;
+        activeVoice?.Stop();
         InDialogue = false;
         if (currentPlayerInput != null)
             currentPlayerInput.SwitchCurrentActionMap("Player");

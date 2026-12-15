@@ -7,6 +7,8 @@ public class AudioData
     public float musicVolume;
     public float sfxVolume;
     public float ambienceVolume;
+
+    public DialogueSFXMode currentDialogueSFXMode;
     
     public AudioData() { }
 
@@ -16,5 +18,6 @@ public class AudioData
         musicVolume = soundMixerManager.GetMusicVolume();
         sfxVolume = soundMixerManager.GetSFXVolume();
         ambienceVolume = soundMixerManager.GetAmbienceVolume();
+        currentDialogueSFXMode = soundMixerManager.GetDialogueSFXMode();
     }
 }

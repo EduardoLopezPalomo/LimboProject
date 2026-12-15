@@ -19,6 +19,9 @@ public class SoundMixerManager : MonoBehaviour
     [SerializeField] private AudioMixer audioMixer;
     
     private Coroutine currentFade;
+
+    public static event Action<DialogueSFXMode> OnDialogueSFXModeChanged;
+    private DialogueSFXMode currentDialogueSFXMode = DialogueSFXMode.Generic;
     
     private void Awake()
     {
@@ -69,6 +72,18 @@ public class SoundMixerManager : MonoBehaviour
         return audioMixer.GetFloat(MixerNames.ambienceVolume, out float volume) ? volume : 0f;
     }
     
+    // For the settings dropdown (on value changed, dynamic int), same as the volume sliders
+    public void SetDialogueSFXMode(int mode)
+    {
+        currentDialogueSFXMode = (DialogueSFXMode)mode;
+        OnDialogueSFXModeChanged?.Invoke(currentDialogueSFXMode);
+    }
+
+    public DialogueSFXMode GetDialogueSFXMode()
+    {
+        return currentDialogueSFXMode;
+    }
+
     public void FadeVolumeToTarget(string name, float targetDb, float duration)
     {
         if (currentFade != null)
@@ -111,6 +126,7 @@ public class SoundMixerManager : MonoBehaviour
         SettingsData settings = SaveSystem.LoadSettingsData();
         if (settings == null)
         {
+            SetDialogueSFXMode((int)DialogueSFXMode.Generic);
             StartCoroutine(ApplyAudioSettingsFrame1(1, 1, 1, 1));
             return;
         }
@@ -119,6 +135,7 @@ public class SoundMixerManager : MonoBehaviour
         
         if (cachedData != null)
         {
+            SetDialogueSFXMode((int)cachedData.currentDialogueSFXMode);
             StartCoroutine(ApplyAudioSettingsFrame1(cachedData.masterVolume, cachedData.musicVolume, cachedData.sfxVolume, cachedData.ambienceVolume));
         }
     }
