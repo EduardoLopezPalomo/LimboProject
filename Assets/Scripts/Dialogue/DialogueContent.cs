@@ -15,7 +15,7 @@ public struct DialogueContent
     public static DialogueContent From(List<string> lines, List<AudioClip> audioClips)
     {
         var result = new DialogueContent
-        { dialogueLines = new List<string>(lines), dialogueAudio = new List<AudioClip>(audioClips) };
+        { dialogueLines = new List<string>(lines), dialogueAudio = new List<AudioClip>() };
         for (int i = 0; i < result.dialogueLines.Count; i++)
             result.dialogueAudio.Add(audioClips != null && i < audioClips.Count ? audioClips[i] : null);
         return result;

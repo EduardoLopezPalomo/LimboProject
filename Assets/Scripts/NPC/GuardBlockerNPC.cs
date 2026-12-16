@@ -28,8 +28,6 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
     [SerializeField] private string farewellName;
     [FormerlySerializedAs("retratoDespedida")]
     [SerializeField] private NpcPortrait farewellPortrait;
-    [FormerlySerializedAs("vozDespedida")]
-    [SerializeField] private VoiceType farewellVoice;
 
     private bool hasBeenReleased = false;
     private bool dialogueAlreadyStarted = false;
@@ -93,6 +91,7 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
 
     private void OnTriggerEnter(Collider other)
     {
+        Debug.Log($"[Guard] trigger entered by '{other.name}' tag={other.tag} released={hasBeenReleased} started={dialogueAlreadyStarted}", this);
         if (!other.CompareTag("Player") || dialogueAlreadyStarted) return;
 
         PlayerInput playerInput = other.GetComponent<PlayerInput>();
@@ -109,11 +108,11 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             }
 
             DialogueContent content = dialogueNPC.GetDialogue();
+            
             data.lines = content.dialogueLines;
             data.audioClips = content.dialogueAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dialogueNPC.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
             data.voiceProfile = dialogueNPC.Voice;
         }
@@ -125,7 +124,6 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             {
                 // Nothing to say, so nothing to open: raising an empty dialogue would switch the player
                 // into the UI map and close it again on the same frame.
-                Debug.LogWarning("GuardBlockerNPC on '" + name + "' was released but has no farewellLines, so the farewell is skipped.", this);
                 return;
             }
 
@@ -139,7 +137,6 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             // which the bridge ignores either way.
             data.npcId = dialogueNPC != null ? dialogueNPC.NpcId : "guard_despedida";
             data.characterName = farewellName;
-            data.voice = farewellVoice;
             data.portrait = farewellPortrait;
             data.voiceProfile = dialogueNPC != null ? dialogueNPC.Voice : null;
         }

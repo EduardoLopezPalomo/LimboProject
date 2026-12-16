@@ -114,7 +114,6 @@ public class NpcPlayerDetection : MonoBehaviour, IConversation
         data.audioClips = content.dialogueAudio;
         data.npcId = dialogueNPC.NpcId;
         data.characterName = dialogueNPC.NpcName;
-        data.voice = dialogueNPC.NpcVoice;
         data.portrait = dialogueNPC.Portrait;
         data.voiceProfile = dialogueNPC.Voice;
         data.input = playerInput;

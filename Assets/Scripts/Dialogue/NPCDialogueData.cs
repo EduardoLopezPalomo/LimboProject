@@ -3,20 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-public enum VoiceType
-{
-    Masculine,
-    Feminine, 
-    Monster
-}
 
 [CreateAssetMenu(fileName = "NewNPCDialogue", menuName = "Dialogue/NPC Dialogue Data")]
 
 public class NPCDialogueData : ScriptableObject
 {
     public string NpcName;
-    [FormerlySerializedAs("tipoVoz")]
-    public VoiceType voiceType = VoiceType.Masculine;
     [FormerlySerializedAs("retrato")]
     public NpcPortrait portrait;
 
@@ -48,11 +40,11 @@ public class NPCDialogueData : ScriptableObject
     [TextArea] public List<string> QuestDialogue;
 
     [ContextMenu("Create NpcId")]
+
     public void CreateNpcId()
     {
         NpcId = NpcName + Guid.NewGuid().ToString();
     }
-    [ContextMenu("Check Dubbing")]
     [ContextMenu("Check Dubbing")]
     private void CheckDubbing()
     {

@@ -12,7 +12,6 @@ public class DialogueNPC : MonoBehaviour
 
     public string NpcId => dialogueData.NpcId;
     public string NpcName => dialogueData.NpcName;
-    public VoiceType NpcVoice => dialogueData.voiceType;
     public NpcPortrait Portrait => dialogueData.portrait;
     public VoiceProfile Voice => dialogueData != null ? dialogueData.voiceProfile : null;
     private MapMarker mapMarker;
@@ -56,8 +55,6 @@ public class DialogueNPC : MonoBehaviour
     {
         RefreshGoalState();
     }
-
-    public List<string> GetDialogueLines() => GetDialogue().dialogueLines;
 
     public DialogueContent GetDialogue()
     {

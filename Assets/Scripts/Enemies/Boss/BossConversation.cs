@@ -55,7 +55,6 @@ public class BossConversation : MonoBehaviour, IConversation
             data.audioClips = dataIntro.dayGreetingAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dataIntro.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
             data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;
@@ -94,7 +93,6 @@ public class BossConversation : MonoBehaviour, IConversation
             data.audioClips = dataBeaten.dayGreetingAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dataBeaten.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
             data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;

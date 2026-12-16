@@ -12,7 +12,7 @@ public class ReversedDubVoice : IDialogueVoice
         this.fallback = fallback;
     }
 
-    public float GetCharDelay(string line, float baseDelay) => default(float);
+    public float GetCharDelay(string line, float baseDelay) => baseDelay; // no se puede calcular el delay de cada caracter, porque no hay audio para cada caracter
 
     public void StartLine(string line, AudioClip lineClip)
     {

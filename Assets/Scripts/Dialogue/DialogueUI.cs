@@ -14,7 +14,6 @@ public struct DialogueInitData
     public List<string> lines;
     public string npcId;
     public string characterName;
-    public VoiceType voice;
     public NpcPortrait portrait;
     public PlayerInput input;
     public VoiceProfile voiceProfile;
@@ -36,12 +35,7 @@ public class DialogueUI : MonoBehaviour
     [Header("Efecto de escritura")]
     [FormerlySerializedAs("velocidadEscritura")]
     [SerializeField] private float typewriterDelay = 0.03f;
-    [FormerlySerializedAs("sfxHablaMasculina")]
-    [SerializeField] private List<SFXDefinition> masculineTalkSfx;
-    [FormerlySerializedAs("sfxHablaFemenina")]
-    [SerializeField] private List<SFXDefinition> feminineTalkSfx;
-    [FormerlySerializedAs("sfxHablaMonstruo")]
-    [SerializeField] private List<SFXDefinition> monsterTalkSfx;
+
 
     [Header("Voz")]
     [SerializeField] private AudioSource voiceSource;
@@ -56,7 +50,6 @@ public class DialogueUI : MonoBehaviour
     private IDialogueVoice activeVoice;
 
     private string currentNpcId;
-    private VoiceType currentVoice;
     private Queue<string> lineQueue = new Queue<string>();
     private PlayerInput currentPlayerInput;
     private Coroutine typewriterCoroutine;
@@ -167,20 +160,16 @@ public class DialogueUI : MonoBehaviour
         InDialogue = true;
         currentProfile = data.voiceProfile;
         clipQueue = data.audioClips != null ? new List<AudioClip>(data.audioClips) : new List<AudioClip>();
-        ShowDialogue(data.lines, data.npcId, data.characterName, data.voice, data.portrait, data.input);
+        ShowDialogue(data.lines, data.npcId, data.characterName, data.portrait, data.input);
     }
 
-
-    private void ShowDialogue(List<string> lines , string npcId, string characterName, VoiceType voice, NpcPortrait portrait, PlayerInput input = null)
+    private void ShowDialogue(List<string> lines , string npcId, string characterName, NpcPortrait portrait, PlayerInput input = null)
     {
 
         lineQueue = new Queue<string>(lines);
         currentPlayerInput = input;
         npcNameText.text = characterName;
-        currentVoice = voice;
         currentNpcId = npcId;
-        //if (retratoNPC != null)
-          //  retratoNPC.sprite = retrato;
         avatar.SetPortrait(portrait);
 
         dialoguePanel.SetActive(true);
@@ -240,21 +229,6 @@ public class DialogueUI : MonoBehaviour
             default:
                 return genericVoice;
         }
-    }
-
-    private SFXDefinition GetClipForVoice()
-    {
-        List<SFXDefinition> voiceClips = currentVoice switch
-        {
-            VoiceType.Masculine => masculineTalkSfx,
-            VoiceType.Feminine => feminineTalkSfx,
-            VoiceType.Monster => monsterTalkSfx,
-            _ => masculineTalkSfx
-        };
-
-        if (voiceClips == null || voiceClips.Count == 0) return null;
-
-        return voiceClips[UnityEngine.Random.Range(0, voiceClips.Count)];
     }
 
     private void CompleteLineInstantly()
