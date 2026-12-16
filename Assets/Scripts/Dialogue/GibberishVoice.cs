@@ -4,8 +4,10 @@ using UnityEngine;
 public class GibberishVoice : IDialogueVoice
 {
     private const int SampleRate = 44100;
-    private static readonly Dictionary<VoiceProfile, AudioClip> blipCache = new Dictionary<VoiceProfile, AudioClip>();
-
+    // One clip per (profile, semitone step). The key includes the synth values, so editing them
+    // regenerates the clip instead of reusing a stale one.
+    private static readonly Dictionary<(VoiceProfile, int, int, int, int), AudioClip> blipCache =
+        new Dictionary<(VoiceProfile, int, int, int, int), AudioClip>();
     private readonly AudioSource source;
     private readonly VoiceProfile profile;
     private int charsSinceBlip;
@@ -35,32 +37,40 @@ public class GibberishVoice : IDialogueVoice
         // Deterministic: the same letter always gives the same note for this voice,
         // so a line sounds identical every time it is read.
         int step = char.ToLowerInvariant(c) % (profile.pitchRangeSemitones + 1);
-        source.pitch = profile.basePitch * Mathf.Pow(2f, step / 12f);
-        source.PlayOneShot(GetBlip(profile), profile.volume);
+
+        source.Stop();
+        source.pitch = 1f;
+        source.loop = false;
+        source.volume = profile.volume;
+        source.clip = GetBlip(profile, step);
+        source.Play();
+
     }
 
     public void Stop() => source.Stop();
 
-    private static AudioClip GetBlip(VoiceProfile p)
+    private static AudioClip GetBlip(VoiceProfile p, int step)
     {
-        if (blipCache.TryGetValue(p, out AudioClip cached) && cached != null) return cached;
+        var key = (p, step, (int)p.wave, Mathf.RoundToInt(p.baseFrequency * 10f), Mathf.RoundToInt(p.syllableDuration * 1000f));
+        if (blipCache.TryGetValue(key, out AudioClip cached) && cached != null) return cached;
 
+        float frequency = p.baseFrequency * Mathf.Pow(2f, step / 12f);
         int count = Mathf.CeilToInt(p.syllableDuration * SampleRate);
         float[] data = new float[count];
         float phase = 0f;
-        float step = p.baseFrequency / SampleRate;
+        float phaseStep = frequency / SampleRate;
 
         for (int i = 0; i < count; i++)
         {
             float t = (float)i / count;
             float envelope = Mathf.Min(t / 0.1f, 1f) * (1f - t); // fast attack, linear decay
             data[i] = Sample(p.wave, phase) * envelope * 0.5f;
-            phase = (phase + step) % 1f;
+            phase = (phase + phaseStep) % 1f;
         }
 
-        AudioClip clip = AudioClip.Create("gibberish_" + p.name, count, 1, SampleRate, false);
+        AudioClip clip = AudioClip.Create("gibberish_" + p.name + "_" + step, count, 1, SampleRate, false);
         clip.SetData(data, 0);
-        blipCache[p] = clip;
+        blipCache[key] = clip;
         return clip;
     }
 

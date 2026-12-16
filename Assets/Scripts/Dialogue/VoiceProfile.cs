@@ -7,7 +7,6 @@ public class VoiceProfile : ScriptableObject
     [Header("Timbre")]
     public Wave wave = Wave.Square;
     public float baseFrequency = 220f;
-    [Range(0.3f, 3f)] public float basePitch = 1f;
     [Range(0, 12)] public int pitchRangeSemitones = 5;
     [Range(0.02f, 0.2f)] public float syllableDuration = 0.07f;
     [Range(0f, 1f)] public float volume = 0.6f;
