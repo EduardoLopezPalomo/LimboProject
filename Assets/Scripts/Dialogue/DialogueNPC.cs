@@ -1,6 +1,5 @@
-using System;
-using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Serialization;
 
 public class DialogueNPC : MonoBehaviour
@@ -58,71 +57,58 @@ public class DialogueNPC : MonoBehaviour
         RefreshGoalState();
     }
 
-    public List<string> GetDialogueLines()
+    public List<string> GetDialogueLines() => GetDialogue().dialogueLines;
+
+    public DialogueContent GetDialogue()
     {
         if (dialogueData == null)
         {
             Debug.LogError("DialogueNPC on '" + name + "' has no dialogueData, so it cannot build any lines.", this);
-            return new List<string>();
+            return DialogueContent.Empty;
         }
 
         if (isPartyNpc)
-        {
-            return new List<string> { dialogueData.partyText };
-        }
+            return DialogueContent.Single(dialogueData.partyText, dialogueData.partyAudio);
 
-        // T-057: DayNight ships on the GlobalManager prefab, so a scene without one used to throw here,
-        // on the first statement of every ordinary conversation. Day is the safer assumption: it costs a
-        // greeting variant, not the dialogue. One lookup into a local (T-013/T-023 counting).
         DayNight dayNight = DayNight.Instance;
         DayPhase currentPhaseLocal = dayNight != null ? dayNight.CurrentPhase : DayPhase.Day;
         bool isDay = currentPhaseLocal == DayPhase.Day
-                  || currentPhaseLocal == DayPhase.FirstLight
-                  || currentPhaseLocal == DayPhase.Dawn;
+                || currentPhaseLocal == DayPhase.FirstLight
+                || currentPhaseLocal == DayPhase.Dawn;
 
-        // T-057: these three used to hand the caller the ScriptableObject's own List<string>. Nothing
-        // mutates it today, but the consumer is UI code holding a queue, and GuardBlockerNPC already
-        // copies for exactly this reason - a dialogue in play must not be able to write to the asset.
         if (CheckMainQuest())
-        {
-            return new List<string>(dialogueData.QuestDialogue);
-        }
+            return DialogueContent.From(dialogueData.QuestDialogue, dialogueData.questAudio);
 
         if (CheckCompleteQuest())
-        {
-            return new List<string>(completeQuestData.QuestDialogue);
-        }
+            return DialogueContent.From(completeQuestData.QuestDialogue, completeQuestData.questAudio);
 
         if (CheckSecondaryQuest())
         {
             QuestManager.instance.AddSecondaryQuest(dialogueData.GiveSecondaryQuest);
-            return new List<string>(dialogueData.QuestDialogue);
+            return DialogueContent.From(dialogueData.QuestDialogue, dialogueData.questAudio);
         }
 
         if (isDay)
         {
-            // T-057 E3: the else branch indexed dayGreeting[^1] with no length check. 2 of the 74
-            // dialogue assets (D_CocaIne, D_Cordelia) ship an empty dayGreeting AND an empty
-            // QuestDialogue, so nothing short-circuited first and it threw on the very first
-            // conversation, not the second. They only appear in Party, where isPartyNpc returns above,
-            // which is the sole reason this was never live.
-            if (dialogueData.dayGreeting != null && dialogueData.dayGreeting.Count != 0)
+            var greeting = dialogueData.dayGreeting;
+            if (greeting != null && greeting.Count != 0)
             {
                 if (!hasGreetedToday)
                 {
                     hasGreetedToday = true;
-                    return new List<string>(dialogueData.dayGreeting);
+                    return DialogueContent.From(greeting, dialogueData.dayGreetingAudio);
                 }
 
-                return new List<string> { dialogueData.dayGreeting[^1] };
+                int last = greeting.Count - 1;
+                var clips = dialogueData.dayGreetingAudio;
+                return DialogueContent.Single(greeting[last], clips != null && last < clips.Count ? clips[last] : null);
             }
 
             Debug.LogWarning("NPCDialogueData '" + dialogueData.name + "' has an empty dayGreeting, so a daytime " +
-                             "conversation has no greeting to show; falling back to nightText.", this);
-            return new List<string> { dialogueData.nightText };
+                            "conversation has no greeting to show; falling back to nightText.", this);
         }
 
-        return new List<string> { dialogueData.nightText };
+        return DialogueContent.Single(dialogueData.nightText, dialogueData.nightAudio);
     }
 
     private void RefreshGoalState()

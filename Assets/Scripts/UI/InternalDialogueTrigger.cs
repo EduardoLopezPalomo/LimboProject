@@ -9,6 +9,7 @@ public class InternalDialogueTrigger : MonoBehaviour, IConversation
     [Header("Contenido del diálogo interno")]
     [FormerlySerializedAs("lineas")]
     [SerializeField] private List<string> lines;
+    [SerializeField] private List<AudioClip> audioClips;
 
     [Header("Apariencia (protagonista)")]
     [FormerlySerializedAs("nombreProtagonista")]
@@ -35,6 +36,7 @@ public class InternalDialogueTrigger : MonoBehaviour, IConversation
         
         DialogueInitData data = new DialogueInitData();
         data.lines = lines;
+        data.audioClips = audioClips;
         data.npcId = "";
         data.characterName = protagonistName;
         data.voice = protagonistVoice;

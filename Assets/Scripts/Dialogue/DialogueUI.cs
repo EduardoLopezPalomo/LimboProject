@@ -18,6 +18,7 @@ public struct DialogueInitData
     public NpcPortrait portrait;
     public PlayerInput input;
     public VoiceProfile voiceProfile;
+    public List<AudioClip> audioClips;
 }
 
 public class DialogueUI : MonoBehaviour
@@ -45,6 +46,8 @@ public class DialogueUI : MonoBehaviour
     [Header("Voz")]
     [SerializeField] private AudioSource voiceSource;
     [SerializeField] private SFXDefinition genericBlip;
+    private List<AudioClip> clipQueue = new List<AudioClip>();
+    private AudioClip currentClip;
 
     private VoiceProfile currentProfile;
 
@@ -86,7 +89,10 @@ public class DialogueUI : MonoBehaviour
 
     private void Update()
     {
-        avatar.SetTalking(isTyping);
+        bool talking = isTyping;
+        if (mode == DialogueSFXMode.Reversed && currentClip != null)
+            talking = voiceSource.isPlaying;
+        avatar.SetTalking(talking);
         if (!InDialogue || currentPlayerInput == null) return;
 
         InputAction interactAction = interactActionCache.Get(currentPlayerInput);
@@ -160,6 +166,7 @@ public class DialogueUI : MonoBehaviour
     {
         InDialogue = true;
         currentProfile = data.voiceProfile;
+        clipQueue = data.audioClips != null ? new List<AudioClip>(data.audioClips) : new List<AudioClip>();
         ShowDialogue(data.lines, data.npcId, data.characterName, data.voice, data.portrait, data.input);
     }
 
@@ -189,6 +196,8 @@ public class DialogueUI : MonoBehaviour
         }
 
         currentLine = lineQueue.Dequeue();
+        currentClip = clipQueue.Count > 0 ? clipQueue[0] : null;
+        if (clipQueue.Count > 0) clipQueue.RemoveAt(0);
 
         if (typewriterCoroutine != null)
             StopCoroutine(typewriterCoroutine);
@@ -203,7 +212,7 @@ public class DialogueUI : MonoBehaviour
 
         activeVoice = ResolveVoice();
         activeVoice?.Stop();
-        activeVoice?.StartLine(line, null);
+        activeVoice?.StartLine(line, currentClip);
         float delay = activeVoice != null ? activeVoice.GetCharDelay(line, typewriterDelay) : typewriterDelay;
 
         for (int i = 0; i < line.Length; i++)
@@ -226,6 +235,8 @@ public class DialogueUI : MonoBehaviour
                 return currentProfile != null ? new GibberishVoice(voiceSource, currentProfile) : genericVoice;
             case DialogueSFXMode.Off:
                 return null;
+            case DialogueSFXMode.Reversed:
+                return new ReversedDubVoice(voiceSource, genericVoice);
             default:
                 return genericVoice;
         }
@@ -259,7 +270,7 @@ public class DialogueUI : MonoBehaviour
     private void CloseDialogue()
     {
         dialoguePanel.SetActive(false);
-        
+        currentClip = null;
         activeVoice?.Stop();
         InDialogue = false;
         if (currentPlayerInput != null)
