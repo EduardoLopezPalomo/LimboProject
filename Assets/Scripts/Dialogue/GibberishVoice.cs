@@ -21,7 +21,11 @@ public class GibberishVoice : IDialogueVoice
     public float GetCharDelay(string line, float defaultDelay) =>
         profile != null && profile.charDelay > 0f ? profile.charDelay : defaultDelay;
 
-    public void StartLine(string line, AudioClip lineClip) => charsSinceBlip = 0;
+    public void StartLine(string line, AudioClip lineClip)
+    {
+        charsSinceBlip = 0;
+        source.pitch = 1f; // the pitch lives in the generated clips now, never on the source
+    }
 
     public void OnCharTyped(char c, int index)
     {
@@ -38,12 +42,7 @@ public class GibberishVoice : IDialogueVoice
         // so a line sounds identical every time it is read.
         int step = char.ToLowerInvariant(c) % (profile.pitchRangeSemitones + 1);
 
-        source.Stop();
-        source.pitch = 1f;
-        source.loop = false;
-        source.volume = profile.volume;
-        source.clip = GetBlip(profile, step);
-        source.Play();
+        source.PlayOneShot(GetBlip(profile, step), profile.volume);
 
     }
 
