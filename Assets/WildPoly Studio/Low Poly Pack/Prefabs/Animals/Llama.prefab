@@ -42,6 +42,8 @@ GameObject:
   m_Component:
   - component: {fileID: 6044336463995173868}
   - component: {fileID: 8018665624731617844}
+  - component: {fileID: 4082557354414877220}
+  - component: {fileID: 328552940080960151}
   m_Layer: 0
   m_Name: Llama
   m_TagString: Untagged
@@ -88,6 +90,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &4082557354414877220
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213439616349440107}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.7
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.7, z: 0.05}
+--- !u!54 &328552940080960151
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213439616349440107}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
 --- !u!1 &360752936309447579
 GameObject:
   m_ObjectHideFlags: 0
@@ -1409,7 +1461,6 @@ GameObject:
   m_Component:
   - component: {fileID: 8092087352520108165}
   - component: {fileID: 3577647457475259378}
-  - component: {fileID: 8331028149666088907}
   m_Layer: 0
   m_Name: Llama
   m_TagString: Untagged
@@ -1534,28 +1585,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.17559624, y: 71.38824, z: 3.2553825}
     m_Extent: {x: 32.748833, y: 78.361946, z: 63.318462}
   m_DirtyAABB: 0
---- !u!64 &8331028149666088907
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8908123579972097969}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -8578194150408163882, guid: 78788d1bbd220124b8beb896063d0779, type: 3}
 --- !u!1 &9050429799434274728
 GameObject:
   m_ObjectHideFlags: 0

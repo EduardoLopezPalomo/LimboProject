@@ -688,7 +688,6 @@ GameObject:
   m_Component:
   - component: {fileID: 6361107911893827079}
   - component: {fileID: 7938590133838554862}
-  - component: {fileID: 5077326912829542844}
   m_Layer: 0
   m_Name: BabyDeer
   m_TagString: Untagged
@@ -814,28 +813,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.055826187, y: 40.44345, z: 8.588713}
     m_Extent: {x: 19.417662, y: 41.6353, z: 28.37187}
   m_DirtyAABB: 0
---- !u!64 &5077326912829542844
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4360905258655218104}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8074928652075591075, guid: 3349873cf09570c4a8a475d2b10ffb62, type: 3}
 --- !u!1 &4979494512750132736
 GameObject:
   m_ObjectHideFlags: 0
@@ -1068,6 +1045,8 @@ GameObject:
   m_Component:
   - component: {fileID: 684122381598385350}
   - component: {fileID: 8907365455554714180}
+  - component: {fileID: 921479963249051014}
+  - component: {fileID: 1742989019061895529}
   m_Layer: 0
   m_Name: Deer_Baby
   m_TagString: Untagged
@@ -1114,6 +1093,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &921479963249051014
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5636509522048114847}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.36
+  m_Height: 1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.4, z: 0.08}
+--- !u!54 &1742989019061895529
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5636509522048114847}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
 --- !u!1 &5678587154698339018
 GameObject:
   m_ObjectHideFlags: 0

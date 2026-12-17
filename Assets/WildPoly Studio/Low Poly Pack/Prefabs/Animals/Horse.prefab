@@ -1255,7 +1255,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2714580066455049306}
   - component: {fileID: 1329506106906890095}
-  - component: {fileID: 8582669237006179830}
   m_Layer: 0
   m_Name: Animal_3136
   m_TagString: Untagged
@@ -1395,28 +1394,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.00010470301, y: 0.00065060426, z: 0.012010848}
     m_Extent: {x: 0.0030707163, y: 0.011318355, z: 0.012728553}
   m_DirtyAABB: 0
---- !u!64 &8582669237006179830
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4776608289677111148}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 37357255097048117, guid: 9b85e93fc096e784787d088ecaf14857, type: 3}
 --- !u!1 &4844929757549969002
 GameObject:
   m_ObjectHideFlags: 0
@@ -1970,6 +1947,8 @@ GameObject:
   m_Component:
   - component: {fileID: 2018764067955541310}
   - component: {fileID: 6687026132220937937}
+  - component: {fileID: 6742109027967947484}
+  - component: {fileID: 2809001637117902892}
   m_Layer: 0
   m_Name: Horse
   m_TagString: Untagged
@@ -2016,6 +1995,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &6742109027967947484
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6740273570041216178}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.87
+  m_Height: 2.6
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.9, z: 0.17}
+--- !u!54 &2809001637117902892
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6740273570041216178}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
 --- !u!1 &6782647641303548530
 GameObject:
   m_ObjectHideFlags: 0

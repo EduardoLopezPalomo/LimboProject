@@ -171,6 +171,8 @@ GameObject:
   m_Component:
   - component: {fileID: 5953113157874127954}
   - component: {fileID: 5040582446681871541}
+  - component: {fileID: 8344986091767950732}
+  - component: {fileID: 8462455270773872123}
   m_Layer: 0
   m_Name: Bear
   m_TagString: Untagged
@@ -208,7 +210,7 @@ Animator:
   m_Controller: {fileID: 9100000, guid: afa8c56dd466fd040bed76699de7f786, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
-  m_ApplyRootMotion: 0
+  m_ApplyRootMotion: 1
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
@@ -217,6 +219,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!54 &8344986091767950732
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2094829792370769072}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 10
+  m_CollisionDetection: 0
+--- !u!136 &8462455270773872123
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2094829792370769072}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.61
+  m_Height: 2.94
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.63, z: 0}
 --- !u!1 &2308373874418883476
 GameObject:
   m_ObjectHideFlags: 0
@@ -650,7 +702,6 @@ GameObject:
   m_Component:
   - component: {fileID: 732599687082734852}
   - component: {fileID: 1818785351290189533}
-  - component: {fileID: 8914648192607881403}
   m_Layer: 0
   m_Name: Animal_2004
   m_TagString: Untagged
@@ -763,28 +814,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.010889053, y: -15.537743, z: 51.026283}
     m_Extent: {x: 53.764473, y: 124.57856, z: 77.41732}
   m_DirtyAABB: 0
---- !u!64 &8914648192607881403
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5480692252516360519}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -2484808397861582727, guid: 376f7c8200ff61d47882bf73fdccba84, type: 3}
 --- !u!1 &5718639649074188339
 GameObject:
   m_ObjectHideFlags: 0

@@ -137,6 +137,8 @@ GameObject:
   m_Component:
   - component: {fileID: 8284267605379774145}
   - component: {fileID: 4684790855210458306}
+  - component: {fileID: 5923271705500566453}
+  - component: {fileID: 997039595358694021}
   m_Layer: 0
   m_Name: Monkey
   m_TagString: Untagged
@@ -183,6 +185,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &5923271705500566453
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1036287318069513432}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 1.6
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.4, z: -0.06}
+--- !u!54 &997039595358694021
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1036287318069513432}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
 --- !u!1 &1044025286544589211
 GameObject:
   m_ObjectHideFlags: 0
@@ -1827,8 +1879,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2097146262537430855}
   - component: {fileID: 5701964006553385906}
-  - component: {fileID: 5568184004497709490}
-  - component: {fileID: 1450640987174505051}
   m_Layer: 0
   m_Name: Animal_3146
   m_TagString: Untagged
@@ -1969,49 +2019,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 2.2154322, y: 13.023939, z: -7.5528326}
     m_Extent: {x: 25.691685, y: 56.0916, z: 35.296318}
   m_DirtyAABB: 0
---- !u!64 &5568184004497709490
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8962998439579639588}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 2910344447723653364, guid: 1805fa25c7f9ac14e924ddb2f4a16d7f, type: 3}
---- !u!65 &1450640987174505051
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8962998439579639588}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 93.8, y: 189.8, z: 112.18321}
-  m_Center: {x: 2.2154322, y: 76.89915, z: -13.02394}
 --- !u!1 &9006318705140153280
 GameObject:
   m_ObjectHideFlags: 0

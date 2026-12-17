@@ -1289,7 +1289,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3013991321668977205}
   - component: {fileID: 5065135988632156131}
-  - component: {fileID: 749457317004775954}
   m_Layer: 0
   m_Name: Animal_5004
   m_TagString: Untagged
@@ -1412,28 +1411,6 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.83586025, y: 18.201883, z: 16.308653}
     m_Extent: {x: 18.926079, y: 80.21979, z: 25.847383}
   m_DirtyAABB: 0
---- !u!64 &749457317004775954
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8537299079649921905}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -7847828219518178138, guid: c57af21573f254d4591e2b93d6ed22cc, type: 3}
 --- !u!1 &8818576297521318385
 GameObject:
   m_ObjectHideFlags: 0
@@ -1476,6 +1453,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1354805662721861614}
   - component: {fileID: 8025469584790786268}
+  - component: {fileID: 5567082997657802992}
+  - component: {fileID: 1696396103873964998}
   m_Layer: 0
   m_Name: Otter
   m_TagString: Untagged
@@ -1522,3 +1501,53 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!54 &5567082997657802992
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8862492730652571060}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
+--- !u!136 &1696396103873964998
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8862492730652571060}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.4
+  m_Height: 2
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.2, z: -0.16}

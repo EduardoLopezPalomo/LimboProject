@@ -142,6 +142,8 @@ GameObject:
   m_Component:
   - component: {fileID: 4734306976644174481}
   - component: {fileID: 8320037093185104618}
+  - component: {fileID: 6005251373090695665}
+  - component: {fileID: 7243779974403005537}
   m_Layer: 0
   m_Name: Bird_8
   m_TagString: Untagged
@@ -188,6 +190,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &6005251373090695665
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3093737335987974873}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.36
+  m_Height: 1.26
+  m_Direction: 0
+  m_Center: {x: 0, y: 0.2, z: 0}
+--- !u!54 &7243779974403005537
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3093737335987974873}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
 --- !u!1 &3545490391103378870
 GameObject:
   m_ObjectHideFlags: 0
@@ -929,7 +981,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2862770587408461001}
   - component: {fileID: 4921829165708092261}
-  - component: {fileID: 4649572617511233156}
   m_Layer: 0
   m_Name: Bird1010
   m_TagString: Untagged
@@ -1038,25 +1089,3 @@ SkinnedMeshRenderer:
     m_Center: {x: 0.010921478, y: -1.9199467, z: 21.17143}
     m_Extent: {x: 58.50456, y: 31.189772, z: 19.856337}
   m_DirtyAABB: 0
---- !u!64 &4649572617511233156
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9054723026551554208}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 8702622710703153628, guid: eae0a2fadd0de0b43a8e841d2d04dcb5, type: 3}

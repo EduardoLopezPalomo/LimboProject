@@ -616,6 +616,8 @@ GameObject:
   m_Component:
   - component: {fileID: 4634897674491344101}
   - component: {fileID: 895193089021456427}
+  - component: {fileID: 6630329349201512267}
+  - component: {fileID: 677849589288500618}
   m_Layer: 0
   m_Name: Fox_Baby
   m_TagString: Untagged
@@ -662,6 +664,56 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!54 &6630329349201512267
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5715673650106587899}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 80
+  m_CollisionDetection: 0
+--- !u!136 &677849589288500618
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5715673650106587899}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.36
+  m_Height: 0.5
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.2, z: 0}
 --- !u!1 &5741124689475361339
 GameObject:
   m_ObjectHideFlags: 0
@@ -707,7 +759,6 @@ GameObject:
   m_Component:
   - component: {fileID: 5352354834920570966}
   - component: {fileID: 3284942011711271823}
-  - component: {fileID: 3306221617871891789}
   m_Layer: 0
   m_Name: BabyfoxAnimation2
   m_TagString: Untagged
@@ -824,28 +875,6 @@ SkinnedMeshRenderer:
     m_Center: {x: -1.9053535, y: 22.225794, z: -3.7313633}
     m_Extent: {x: 20.56215, y: 23.839731, z: 34.802048}
   m_DirtyAABB: 0
---- !u!64 &3306221617871891789
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5743391542692762914}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -5009136220432621138, guid: add5bf651ce4d034fb46f8a3b547c080, type: 3}
 --- !u!1 &5766995075865907347
 GameObject:
   m_ObjectHideFlags: 0
