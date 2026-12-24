@@ -52,10 +52,11 @@ public class BossConversation : MonoBehaviour, IConversation
             playerInput = other.GetComponent<PlayerInput>();
             DialogueInitData data = new DialogueInitData();
             data.lines = dataIntro.dayGreeting;
+            data.audioClips = dataIntro.dayGreetingAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dataIntro.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;
 
             IConversation.RaiseDialogueInit(data);
@@ -89,10 +90,11 @@ public class BossConversation : MonoBehaviour, IConversation
         {
             DialogueInitData data = new DialogueInitData();
             data.lines = dataBeaten.dayGreeting;
+            data.audioClips = dataBeaten.dayGreetingAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dataBeaten.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
             data.input = playerInput;
 
             IConversation.RaiseDialogueInit(data);

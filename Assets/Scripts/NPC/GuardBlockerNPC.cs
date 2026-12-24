@@ -23,12 +23,11 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
     [SerializeField] private bool vanishOnRelease = true; // true = más simple, se esfuma del todo
     [FormerlySerializedAs("lineasDespedida")]
     [SerializeField] private List<string> farewellLines;     // solo se usa si vanishOnRelease = false
+    [SerializeField] private List<AudioClip> farewellAudio; // solo se usa si vanishOnRelease = false
     [FormerlySerializedAs("nombreDespedida")]
     [SerializeField] private string farewellName;
     [FormerlySerializedAs("retratoDespedida")]
     [SerializeField] private NpcPortrait farewellPortrait;
-    [FormerlySerializedAs("vozDespedida")]
-    [SerializeField] private VoiceType farewellVoice;
 
     private bool hasBeenReleased = false;
     private bool dialogueAlreadyStarted = false;
@@ -92,6 +91,7 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
 
     private void OnTriggerEnter(Collider other)
     {
+        Debug.Log($"[Guard] trigger entered by '{other.name}' tag={other.tag} released={hasBeenReleased} started={dialogueAlreadyStarted}", this);
         if (!other.CompareTag("Player") || dialogueAlreadyStarted) return;
 
         PlayerInput playerInput = other.GetComponent<PlayerInput>();
@@ -107,20 +107,23 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
                 return;
             }
 
-            data.lines = dialogueNPC.GetDialogueLines();
+            DialogueContent content = dialogueNPC.GetDialogue();
+            
+            data.lines = content.dialogueLines;
+            data.audioClips = content.dialogueAudio;
             data.npcId = dialogueNPC.NpcId;
             data.characterName = dialogueNPC.NpcName;
-            data.voice = dialogueNPC.NpcVoice;
             data.portrait = dialogueNPC.Portrait;
+            data.voiceProfile = dialogueNPC.Voice;
         }
         else // solo llega aquí si vanishOnRelease = false
         {
             data.lines = farewellLines != null ? new List<string>(farewellLines) : new List<string>();
+            data.audioClips = farewellAudio != null ? new List<AudioClip>(farewellAudio) : new List<AudioClip>();
             if (data.lines.Count == 0)
             {
                 // Nothing to say, so nothing to open: raising an empty dialogue would switch the player
                 // into the UI map and close it again on the same frame.
-                Debug.LogWarning("GuardBlockerNPC on '" + name + "' was released but has no farewellLines, so the farewell is skipped.", this);
                 return;
             }
 
@@ -134,8 +137,8 @@ public class GuardBlockerNPC : MonoBehaviour, IConversation
             // which the bridge ignores either way.
             data.npcId = dialogueNPC != null ? dialogueNPC.NpcId : "guard_despedida";
             data.characterName = farewellName;
-            data.voice = farewellVoice;
             data.portrait = farewellPortrait;
+            data.voiceProfile = dialogueNPC != null ? dialogueNPC.Voice : null;
         }
 
 

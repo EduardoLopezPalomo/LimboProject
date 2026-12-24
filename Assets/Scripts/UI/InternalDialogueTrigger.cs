@@ -9,15 +9,14 @@ public class InternalDialogueTrigger : MonoBehaviour, IConversation
     [Header("Contenido del diálogo interno")]
     [FormerlySerializedAs("lineas")]
     [SerializeField] private List<string> lines;
+    [SerializeField] private List<AudioClip> audioClips;
 
     [Header("Apariencia (protagonista)")]
     [FormerlySerializedAs("nombreProtagonista")]
     [SerializeField] private string protagonistName = "Tú";
+    [SerializeField] private VoiceProfile protagonistVoiceProfile;
     [FormerlySerializedAs("retratoProtagonista")]
     [SerializeField] private NpcPortrait protagonistPortrait;
-    [FormerlySerializedAs("vozProtagonista")]
-    [SerializeField] private VoiceType protagonistVoice = VoiceType.Masculine;
-
     [Header("Comportamiento")]
     [FormerlySerializedAs("soloUnaVez")]
     [SerializeField] private bool onceOnly = true;
@@ -35,10 +34,11 @@ public class InternalDialogueTrigger : MonoBehaviour, IConversation
         
         DialogueInitData data = new DialogueInitData();
         data.lines = lines;
+        data.audioClips = audioClips;
         data.npcId = "";
         data.characterName = protagonistName;
-        data.voice = protagonistVoice;
         data.portrait = protagonistPortrait;
+        data.voiceProfile = protagonistVoiceProfile;
         data.input = playerInput;
         
         IConversation.RaiseDialogueInit(data);

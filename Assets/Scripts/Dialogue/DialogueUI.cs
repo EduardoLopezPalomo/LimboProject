@@ -14,9 +14,10 @@ public struct DialogueInitData
     public List<string> lines;
     public string npcId;
     public string characterName;
-    public VoiceType voice;
     public NpcPortrait portrait;
     public PlayerInput input;
+    public VoiceProfile voiceProfile;
+    public List<AudioClip> audioClips;
 }
 
 public class DialogueUI : MonoBehaviour
@@ -34,22 +35,26 @@ public class DialogueUI : MonoBehaviour
     [Header("Typewriter Effect")]
     [FormerlySerializedAs("velocidadEscritura")]
     [SerializeField] private float typewriterDelay = 0.03f;
-    [FormerlySerializedAs("sfxHablaMasculina")]
-    [SerializeField] private List<SFXDefinition> masculineTalkSfx;
-    [FormerlySerializedAs("sfxHablaFemenina")]
-    [SerializeField] private List<SFXDefinition> feminineTalkSfx;
-    [FormerlySerializedAs("sfxHablaMonstruo")]
-    [SerializeField] private List<SFXDefinition> monsterTalkSfx;
+
+
+    [Header("Voz")]
+    [SerializeField] private AudioSource voiceSource;
+    [SerializeField] private SFXDefinition genericBlip;
+    private List<AudioClip> clipQueue = new List<AudioClip>();
+    private AudioClip currentClip;
+
+    private VoiceProfile currentProfile;
+
+    private DialogueSFXMode mode = DialogueSFXMode.Generic;
+    private IDialogueVoice genericVoice;
+    private IDialogueVoice activeVoice;
 
     private string currentNpcId;
-    private VoiceType currentVoice;
     private Queue<string> lineQueue = new Queue<string>();
     private PlayerInput currentPlayerInput;
     private Coroutine typewriterCoroutine;
     private bool isTyping = false;
     private string currentLine = "";
-    private AudioClip LastClip;
-    private AudioSource LastAudioSource;
 
     private bool InDialogue = false;
 
@@ -64,16 +69,23 @@ public class DialogueUI : MonoBehaviour
         IConversation.OnDialogueInit += DialogueInit;
         RegisterWithCursorAuthority();
         EnsureClickAdvance();
+        SoundMixerManager.OnDialogueSFXModeChanged += HandleSFXModeChanged;
+        SoundMixerManager mixer = SoundMixerManager.instance;
+        if (mixer != null) mode = mixer.GetDialogueSFXMode();
     }
 
     private void OnDisable()
     {
         IConversation.OnDialogueInit -= DialogueInit;
+        SoundMixerManager.OnDialogueSFXModeChanged -= HandleSFXModeChanged;
     }
 
     private void Update()
     {
-        avatar.SetTalking(LastAudioSource != null && LastAudioSource.isPlaying);
+        bool talking = isTyping;
+        if (mode == DialogueSFXMode.Reversed && currentClip != null)
+            talking = voiceSource.isPlaying;
+        avatar.SetTalking(talking);
         if (!InDialogue || currentPlayerInput == null) return;
 
         InputAction interactAction = interactActionCache.Get(currentPlayerInput);
@@ -91,6 +103,11 @@ public class DialogueUI : MonoBehaviour
 
         if (isTyping) CompleteLineInstantly();
         else ShowNextLine();
+    }
+
+    private void HandleSFXModeChanged(DialogueSFXMode newMode)
+    {
+        mode = newMode;
     }
 
     /// <summary>
@@ -141,20 +158,18 @@ public class DialogueUI : MonoBehaviour
     private void DialogueInit(DialogueInitData data)
     {
         InDialogue = true;
-        ShowDialogue(data.lines, data.npcId, data.characterName, data.voice, data.portrait, data.input);
+        currentProfile = data.voiceProfile;
+        clipQueue = data.audioClips != null ? new List<AudioClip>(data.audioClips) : new List<AudioClip>();
+        ShowDialogue(data.lines, data.npcId, data.characterName, data.portrait, data.input);
     }
 
-
-    private void ShowDialogue(List<string> lines , string npcId, string characterName, VoiceType voice, NpcPortrait portrait, PlayerInput input = null)
+    private void ShowDialogue(List<string> lines , string npcId, string characterName, NpcPortrait portrait, PlayerInput input = null)
     {
 
         lineQueue = new Queue<string>(lines);
         currentPlayerInput = input;
         npcNameText.text = characterName;
-        currentVoice = voice;
         currentNpcId = npcId;
-        //if (retratoNPC != null)
-          //  retratoNPC.sprite = retrato;
         avatar.SetPortrait(portrait);
 
         dialoguePanel.SetActive(true);
@@ -170,6 +185,8 @@ public class DialogueUI : MonoBehaviour
         }
 
         currentLine = lineQueue.Dequeue();
+        currentClip = clipQueue.Count > 0 ? clipQueue[0] : null;
+        if (clipQueue.Count > 0) clipQueue.RemoveAt(0);
 
         if (typewriterCoroutine != null)
             StopCoroutine(typewriterCoroutine);
@@ -181,38 +198,37 @@ public class DialogueUI : MonoBehaviour
     {
         isTyping = true;
         dialogueText.text = "";
-        
-        
 
-        SFXDefinition voiceClip = GetClipForVoice();
-        if (voiceClip != null)
-        {
-            LastAudioSource = SoundFXManager.instance.PlaySoundRandomPitch(voiceClip.sfx, transform, voiceClip.volume , voiceClip.minPitch, voiceClip.maxPitch);
-            LastClip = voiceClip.sfx;
-        }
+        activeVoice = ResolveVoice();
+        activeVoice?.Stop();
+        activeVoice?.StartLine(line, currentClip);
+        float delay = activeVoice != null ? activeVoice.GetCharDelay(line, typewriterDelay) : typewriterDelay;
 
-        foreach (char ch in line)
+        for (int i = 0; i < line.Length; i++)
         {
-            dialogueText.text += ch;
-            yield return new WaitForSeconds(typewriterDelay);
+            dialogueText.text += line[i];
+            activeVoice?.OnCharTyped(line[i], i);
+            yield return new WaitForSeconds(delay);
         }
 
         isTyping = false;
     }
 
-    private SFXDefinition GetClipForVoice()
+    private IDialogueVoice ResolveVoice()
     {
-        List<SFXDefinition> voiceClips = currentVoice switch
+        genericVoice ??= new GenericTypeWriterVoice(voiceSource, genericBlip, 2);
+
+        switch (mode)
         {
-            VoiceType.Masculine => masculineTalkSfx,
-            VoiceType.Feminine => feminineTalkSfx,
-            VoiceType.Monster => monsterTalkSfx,
-            _ => masculineTalkSfx
-        };
-
-        if (voiceClips == null || voiceClips.Count == 0) return null;
-
-        return voiceClips[UnityEngine.Random.Range(0, voiceClips.Count)];
+            case DialogueSFXMode.Gibberish:
+                return currentProfile != null ? new GibberishVoice(voiceSource, currentProfile) : genericVoice;
+            case DialogueSFXMode.Off:
+                return null;
+            case DialogueSFXMode.Reversed:
+                return new ReversedDubVoice(voiceSource, genericVoice);
+            default:
+                return genericVoice;
+        }
     }
 
     private void CompleteLineInstantly()
@@ -220,11 +236,7 @@ public class DialogueUI : MonoBehaviour
         if (typewriterCoroutine != null)
             StopCoroutine(typewriterCoroutine);
         
-        if(LastClip != null && LastAudioSource != null)
-        {
-            SoundFXManager.instance.StopSound(LastClip, LastAudioSource);
-        }
-
+        activeVoice?.Stop();
         dialogueText.text = currentLine;
         isTyping = false;
     }
@@ -232,14 +244,8 @@ public class DialogueUI : MonoBehaviour
     private void CloseDialogue()
     {
         dialoguePanel.SetActive(false);
-        
-        if(LastClip != null && LastAudioSource != null)
-        {
-            SoundFXManager.instance.StopSound(LastClip, LastAudioSource);
-        }
-        
-        LastClip = null;
-        LastAudioSource = null;
+        currentClip = null;
+        activeVoice?.Stop();
         InDialogue = false;
         if (currentPlayerInput != null)
             currentPlayerInput.SwitchCurrentActionMap("Player");
