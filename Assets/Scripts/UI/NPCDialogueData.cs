@@ -20,13 +20,13 @@ public class NPCDialogueData : ScriptableObject
     [FormerlySerializedAs("retrato")]
     public NpcPortrait portrait;
 
-    [Header("Dia")]
+    [Header("Day")]
     [TextArea] public List<string> dayGreeting;   
 
-    [Header("Noche")]
+    [Header("Night")]
     [TextArea] public string nightText;
 
-    [Header("Fiesta")]
+    [Header("Party")]
     [TextArea] public string partyText;
 
     [Header("Quest")] 

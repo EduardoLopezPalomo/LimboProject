@@ -17,7 +17,7 @@ public class BossConversation : MonoBehaviour, IConversation
     [SerializeField] private Goals currentGoal;
     [SerializeField] private BoxCollider teleportCollider;
 
-    [Header("Continuará")]
+    [Header("Continue")]
     [SerializeField] private GameObject continuaraUI; 
     [SerializeField] private float segundosAntesDeMenu = 3f;
     [SerializeField] private string creditsScene;

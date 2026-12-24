@@ -7,7 +7,7 @@ public class VideoSceneController : MonoBehaviour
     public VideoPlayer videoPlayer;
     public string levelToLoad = "FirstForest";
 
-    [Header("Skip por tecla mantenida")]
+    [Header("Skip by holding key")]
     public Image fillImage;
     public float holdDuration = 3f;
     public bool resetOnRelease = true;

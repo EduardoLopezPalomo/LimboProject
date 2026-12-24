@@ -31,7 +31,7 @@ public class DialogueUI : MonoBehaviour
     [SerializeField] private TMP_Text npcNameText;
     [SerializeField] private NPCBlinkAnimation avatar;
 
-    [Header("Efecto de escritura")]
+    [Header("Typewriter Effect")]
     [FormerlySerializedAs("velocidadEscritura")]
     [SerializeField] private float typewriterDelay = 0.03f;
     [FormerlySerializedAs("sfxHablaMasculina")]

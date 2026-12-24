@@ -6,13 +6,13 @@ public class TutorialExitBlocker : MonoBehaviour
     [FormerlySerializedAs("actualGoal")]
     [SerializeField] private KillGoal currentGoal;
     [FormerlySerializedAs("colliderBloqueo")]
-    [SerializeField] private Collider blockCollider;   // sólido, bloquea la salida físicamente
+    [SerializeField] private Collider blockCollider;   // Solid, physically blocks the exit
     [FormerlySerializedAs("colliderAviso")]
-    [SerializeField] private Collider warningTrigger;      // trigger, un poco antes del bloqueo
+    [SerializeField] private Collider warningTrigger;      // Trigger, slightly before the block
     [FormerlySerializedAs("tituloNotificacion")]
     [SerializeField] private string notificationTitle = "Aún quedan enemigos por derrotar";
     [FormerlySerializedAs("cooldownAviso")]
-    [SerializeField] private float warningCooldown = 5f;    // evita spamear la notificación si te quedas ahí
+    [SerializeField] private float warningCooldown = 5f;    // avoid spamming the notification if you stay here
 
     private float lastWarningTime = -999f;
 
@@ -28,7 +28,7 @@ public class TutorialExitBlocker : MonoBehaviour
 
     private void Start()
     {
-        CheckState(); // por si ya estaba completada la goal al cargar la escena
+        CheckState(); // in case the goal was already completed when the scene loaded
     }
 
     private void CheckState()

@@ -4,7 +4,7 @@ using Cinemachine;
 
 public class ObjectTransparency : MonoBehaviour
 {
-    [Header("Referencias")]
+    [Header("References")]
     public Transform playerTransform;
     public Transform cameraTransform;
     public LayerMask wallLayer;
@@ -13,15 +13,15 @@ public class ObjectTransparency : MonoBehaviour
     public CinemachineVirtualCamera virtualCamera;
     public Camera mainCamera;
 
-    [Header("Shader de Fade")]
-    [Tooltip("Material/Shader Graph propio con propiedades _BaseMap y _Alpha")]
+    [Header("Fade Shader")]
+    [Tooltip("Own Material/Shader Graph with _BaseMap and _Alpha properties")]
     public Material fadeShaderTemplate;
 
     [Header("Overlap Box")]
     public float overlapDepth = 0.5f;
 
     [Header("Fade")]
-    [Tooltip("Velocidad del fade en unidades de alpha por segundo")]
+    [Tooltip("Fade speed in alpha units per second")]
     public float fadeSpeed = 3f;
 
     private class WallState
@@ -82,7 +82,7 @@ public class ObjectTransparency : MonoBehaviour
             if (renderer == null) continue;
             if (fadeShaderTemplate == null)
             {
-                Debug.LogWarning("ObjectTransparency: fadeShaderTemplate no asignado.");
+                Debug.LogWarning("ObjectTransparency: fadeShaderTemplate not assigned.");
                 continue;
             }
 

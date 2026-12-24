@@ -12,7 +12,7 @@ public class NotificationUI : MonoBehaviour
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private float fadeDuration = 0.3f;
 
-    [Header("Config por tipo (opcional)")]
+    [Header("Optional per-type config")]
     [FormerlySerializedAs("configuracionesPorTipo")]
     [SerializeField] private List<NotificationTypeConfig> perTypeConfigs;
     [FormerlySerializedAs("duracionVisiblePorDefecto")]
@@ -28,9 +28,9 @@ public class NotificationUI : MonoBehaviour
         titleText.text = data.title;
         notificationTypeText.text = GetNotificationType(data.notificationType);
 
-        SFXDefinition sound = GetSoundForType(data.notificationType); // <-- NUEVO
+        SFXDefinition sound = GetSoundForType(data.notificationType); // <-- NEW
         if (sound != null)
-            SoundFXManager.instance.PlaySound(sound.sfx, transform, sound.volume); // <-- usa "sonido" en vez de "notificationSound"
+            SoundFXManager.instance.PlaySound(sound.sfx, transform, sound.volume); // <-- uses sound instead of notificationSound
 
         yield return StartCoroutine(Fade(0f, 1f));
     }

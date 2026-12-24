@@ -3,8 +3,8 @@ using UnityEngine.InputSystem;
 
 public class PlayerControlSchemeNotifier : MonoBehaviour
 {
-    // Este nombre es especial: el Input System lo llama automáticamente
-    // porque el PlayerInput está configurado en modo "Send Messages"
+    // This name is special: the Input System calls it automatically
+    // because PlayerInput is configured in Send Messages mode
     public void OnControlsChanged(PlayerInput input)
     {
         InputIconSwitcher.NotifySchemeChanged(input);

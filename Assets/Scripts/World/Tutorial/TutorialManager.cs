@@ -10,10 +10,10 @@ public class TutorialManager : MonoBehaviour
     [System.Serializable]
     public class TutorialUI
     {
-        public string tutorialID;       // ID o nombre para identificar el tutorial
-        public GameObject panel;        // panel (UI) que quieres mostrar
-        public Image tutorialImage;     // referencia a la imagen dentro del panel
-        public TMP_Text tutorialText;   // referencia al texto dentro del panel
+        public string tutorialID;       // ID or name to identify the tutorial
+        public GameObject panel;        // UI panel you want to show
+        public Image tutorialImage;     // reference to the image inside the panel
+        public TMP_Text tutorialText;   // reference to the text inside the panel
     }
 
     public List<TutorialUI> tutorialUIs;
@@ -28,7 +28,7 @@ public class TutorialManager : MonoBehaviour
         else
             Destroy(gameObject);
 
-        // Oculta todos los paneles al inicio
+        // Hide all panels at startup
         foreach (var t in tutorialUIs)
         {
             t.panel.SetActive(false);
@@ -67,7 +67,7 @@ public class TutorialManager : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("No se encontr� panel para tutorialID: " + tutorialID);
+            Debug.LogWarning("No panel found for tutorialID: " + tutorialID);
         }
     }
 
