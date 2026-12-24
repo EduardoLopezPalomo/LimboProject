@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -16,6 +17,15 @@ public class PlayerUIController : MonoBehaviour
     private PlayerInput playerInput;
     private MenuNavigation optionsMenuNavigation;
 
+    // T-086: one coordinator for map/diary transitions and the input paths that
+    // must remain reachable while the diary owns the UI action map.
+    private MapToggle mapToggle;
+    private InputAction openMapAction;
+    private InputAction uiCancelAction;
+    private InputAction uiBackAction;
+    private bool openMapEnabledForDiary;
+    private bool screenSwitchPending;
+
     // T-013: SoundMixerManager is not on this object - it arrives on the GlobalManager prefab - so it is null in
     // any scene that does not carry that prefab, and during the frames before its Awake has run. This class used
     // to dereference it four times, which turned a pause keypress into a NullReferenceException in exactly the
@@ -29,6 +39,17 @@ public class PlayerUIController : MonoBehaviour
     private void Awake()
     {
         playerInput = GetComponent<PlayerInput>();
+        mapToggle = FindFirstObjectByType<MapToggle>();
+
+        if (playerInput == null || playerInput.actions == null) return;
+
+        openMapAction = playerInput.actions.FindAction("Player/OpenMap");
+        uiCancelAction = playerInput.actions.FindAction("UI/Cancel");
+        uiBackAction = playerInput.actions.FindAction("UI/Back");
+
+        if (openMapAction != null) openMapAction.performed += OnOpenMapAction;
+        if (uiCancelAction != null) uiCancelAction.performed += OnUICancel;
+        if (uiBackAction != null) uiBackAction.performed += OnUIBack;
     }
 
     private void Start()
@@ -95,10 +116,20 @@ public class PlayerUIController : MonoBehaviour
 
     public void PressStartButton()
     {
-        // T-056: the condition is the one this method already had - every panel this path touches must exist,
-        // because opening a menu half way is worse than not opening it (HUD hidden with nothing to look at, game
-        // paused in front of an empty screen). What it never had was a reason: it just returned, console clean.
-        // Every slot is tested rather than short-circuited, so a scene missing three of them names all three.
+        if (screenSwitchPending) return;
+
+        if (IsDiaryOpen)
+        {
+            OnBackMenu();
+            return;
+        }
+
+        if (IsMapOpenOrBusy())
+        {
+            GetMapToggle().ToggleMap();
+            return;
+        }
+
         var ready = HasSlot("playerUI", playerUI);
         ready &= HasSlot("PauseMenu", PauseMenu);
         ready &= HasSlot("AblityMenu", AblityMenu);
@@ -114,41 +145,51 @@ public class PlayerUIController : MonoBehaviour
 
     public void PressAbilityMenuButton()
     {
-        var ready = HasSlot("playerUI", playerUI);
-        ready &= HasSlot("PauseMenu", PauseMenu);
-        ready &= HasSlot("AblityMenu", AblityMenu);
-        ready &= HasSlot("OptionsMenu", OptionsMenu);
-        if (!ready) return;
-        if (PauseMenu.activeSelf) return;
+        if (screenSwitchPending) return;
 
-        playerUI.SetActive(false);
-        AblityMenu.SetActive(true);
-        SwitchActionMap("UI");
-        TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.AbilityMenu);
+        if (IsDiaryOpen)
+        {
+            OnBackMenu();
+            return;
+        }
 
-        FadePauseVolume(TotalVolumeDB);
+        if (PauseMenu != null && PauseMenu.activeSelf) return;
 
+        MapToggle map = GetMapToggle();
+        if (map != null && (map.IsBigMapOpen || map.IsBusy))
+        {
+            screenSwitchPending = true;
+            StartCoroutine(SwitchToDiaryAfterMap(map));
+            return;
+        }
+
+        OpenDiaryNow();
     }
 
     public void OnBackMenu()
     {
-        // T-056: this was the one menu path that assumed all three panels exist. It read
-        // AblityMenu.activeSelf / PauseMenu.activeSelf / OptionsMenu.activeSelf in turn with no null check while
-        // both Press methods above bailed on those same slots, so in a scene with no options menu a plain Back
-        // press with nothing open threw on OptionsMenu.activeSelf. Each branch now tests only what it touches,
-        // which also stops one unassigned panel from taking the other two with it: closing is the path that has
-        // to survive, the alternative being a game stuck paused behind a menu that is already closed.
-        if (AblityMenu != null && AblityMenu.activeSelf)
+        if (IsDiaryOpen)
         {
             RestoreFrom(AblityMenu);
+            return;
         }
-        else if (PauseMenu != null && PauseMenu.activeSelf)
+
+        MapToggle map = GetMapToggle();
+        if (map != null && (map.IsBigMapOpen || map.IsBusy))
+        {
+            map.ToggleMap();
+            return;
+        }
+
+        if (PauseMenu != null && PauseMenu.activeSelf)
         {
             RestoreFrom(PauseMenu);
+            return;
         }
-        else if (OptionsMenu != null && OptionsMenu.activeSelf)
+
+        if (OptionsMenu != null && OptionsMenu.activeSelf)
         {
-            if (optionsMenuNavigation == null) return;   // named by the audit in Start
+            if (optionsMenuNavigation == null) return;
             optionsMenuNavigation.GoBack();
         }
     }
@@ -188,12 +229,11 @@ public class PlayerUIController : MonoBehaviour
     /// </summary>
     private void RestoreFrom(GameObject panel)
     {
+        DisableOpenMapForDiary();
+
         if (HasSlot("playerUI", playerUI)) playerUI.SetActive(true);
         panel.SetActive(false);
         SwitchActionMap("Player");
-        // D-18: the popped owner is the panel being restored, so this releases the MENU's own hold
-        // and nobody else's - with the big map open underneath (Escape over the map, then Back),
-        // the map still owns the clock and the world stays frozen under the drawing.
         TimeEffectsManager.ResumeGame(panel == AblityMenu
             ? TimeEffectsManager.PauseOwner.AbilityMenu
             : TimeEffectsManager.PauseOwner.PauseMenu);
@@ -270,4 +310,125 @@ public class PlayerUIController : MonoBehaviour
         mixer.FadeVolumeToTarget(MixerNames.pausedVolume, targetDb, DurationMusicFade);
     }
 
+
+
+    public bool IsDiaryOpen => AblityMenu != null && AblityMenu.activeInHierarchy;
+
+    private void OnDestroy()
+    {
+        if (openMapAction != null) openMapAction.performed -= OnOpenMapAction;
+        if (uiCancelAction != null) uiCancelAction.performed -= OnUICancel;
+        if (uiBackAction != null) uiBackAction.performed -= OnUIBack;
+        DisableOpenMapForDiary();
+    }
+
+    private void OnOpenMapAction(InputAction.CallbackContext context)
+    {
+        if (context.performed && IsDiaryOpen) RequestMap();
+    }
+
+    private void OnUICancel(InputAction.CallbackContext context)
+    {
+        if (context.performed) OnBackMenu();
+    }
+
+    private void OnUIBack(InputAction.CallbackContext context)
+    {
+        if (!context.performed) return;
+
+        // Keyboard B also requests the diary through Player/AbilityMenu.
+        // While the map is up, only gamepad East takes this path; in the diary
+        // both keyboard B and gamepad East use the same complete close path.
+        if (IsDiaryOpen || (IsMapOpenOrBusy() && context.control != null && context.control.device is Gamepad))
+            OnBackMenu();
+    }
+
+    private MapToggle GetMapToggle()
+    {
+        if (mapToggle == null) mapToggle = FindFirstObjectByType<MapToggle>();
+        return mapToggle;
+    }
+
+    private bool IsMapOpenOrBusy()
+    {
+        MapToggle map = GetMapToggle();
+        return map != null && (map.IsBigMapOpen || map.IsBusy);
+    }
+
+    private void EnableOpenMapForDiary()
+    {
+        if (openMapAction == null || openMapEnabledForDiary || openMapAction.enabled) return;
+        openMapAction.Enable();
+        openMapEnabledForDiary = true;
+    }
+
+    private void DisableOpenMapForDiary()
+    {
+        if (!openMapEnabledForDiary || openMapAction == null) return;
+        openMapAction.Disable();
+        openMapEnabledForDiary = false;
+    }
+
+    private void OpenDiaryNow()
+    {
+        var ready = HasSlot("playerUI", playerUI);
+        ready &= HasSlot("PauseMenu", PauseMenu);
+        ready &= HasSlot("AblityMenu", AblityMenu);
+        ready &= HasSlot("OptionsMenu", OptionsMenu);
+        if (!ready) return;
+        if (PauseMenu.activeSelf) return;
+
+        playerUI.SetActive(false);
+        AblityMenu.SetActive(true);
+        SwitchActionMap("UI");
+        EnableOpenMapForDiary();
+        TimeEffectsManager.PauseGame(TimeEffectsManager.PauseOwner.AbilityMenu);
+        FadePauseVolume(TotalVolumeDB);
+    }
+
+    public void RequestMap()
+    {
+        if (screenSwitchPending) return;
+
+        MapToggle map = GetMapToggle();
+        if (map == null) return;
+
+        if (!IsDiaryOpen)
+        {
+            map.ToggleMap();
+            return;
+        }
+
+        screenSwitchPending = true;
+        StartCoroutine(SwitchToMapAfterDiary(map));
+    }
+
+    private IEnumerator SwitchToDiaryAfterMap(MapToggle map)
+    {
+        float started = Time.unscaledTime;
+        while (map.IsBusy && Time.unscaledTime - started < 10f) yield return null;
+
+        if (map.IsBigMapOpen) map.ToggleMap();
+
+        while ((map.IsBusy || map.IsBigMapOpen) && Time.unscaledTime - started < 10f) yield return null;
+
+        screenSwitchPending = false;
+        if (map.IsBusy || map.IsBigMapOpen)
+        {
+            Debug.LogWarning("T-086: the map did not finish closing, so the diary was not opened.", this);
+            yield break;
+        }
+
+        OpenDiaryNow();
+    }
+
+    private IEnumerator SwitchToMapAfterDiary(MapToggle map)
+    {
+        OnBackMenu();
+        yield return null;
+
+        screenSwitchPending = false;
+        if (!IsDiaryOpen && !map.IsBusy && !map.IsBigMapOpen)
+            map.ToggleMap();
+    }
 }

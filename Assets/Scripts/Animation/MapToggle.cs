@@ -238,6 +238,16 @@ public class MapToggle : MonoBehaviour
             return;
         }
 
+        // T-086: M is kept reachable while the diary owns the UI map. Route the
+        // request through the same coordinator instead of trying to open over it.
+        if (screenOwnerProbe == null)
+            screenOwnerProbe = FindFirstObjectByType<PlayerUIController>();
+        if (screenOwnerProbe != null && screenOwnerProbe.IsDiaryOpen)
+        {
+            screenOwnerProbe.RequestMap();
+            return;
+        }
+
         if (state == State.Busy)
         {
             Debug.LogWarning($"{name} was asked to toggle the map mid-transition and ignored it: {(waitingOn == null ? "no eye had been armed yet" : "waiting on " + waitingOn.name + "'s " + waitingOn.PendingRequest + " event")} to close the current one (the watchdog will finish it if that never lands).", this);
