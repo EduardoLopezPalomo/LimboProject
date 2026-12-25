@@ -18,6 +18,13 @@ public class EnemyPlayerDetection : MonoBehaviour
     {
         if (playerDetected)
         {
+            // Destroyed players read as null in Unity; reset before touching player.transform.
+            // ResetDetection also clears the cached reference.
+            if (player == null)
+            {
+                ResetDetection();
+                return;
+            }
             float distanceToPlayer = Vector3.Distance(transform.position, player.transform.position);
             if (distanceToPlayer >= maxDetectionDistance)
             {
@@ -32,6 +39,7 @@ public class EnemyPlayerDetection : MonoBehaviour
 
     public void ResetDetection()
     {
+        player = null;
         playerDetected = false;
     }
 }
